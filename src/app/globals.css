@@ -1,0 +1,132 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f6f3;
+  color: #102a2e;
+  font-family: "Manrope Variable", sans-serif;
+}
+main {
+  width: min(740px, 90%);
+  margin: 10vh auto;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 26px;
+  font-weight: 820;
+  letter-spacing: -1px;
+  margin-bottom: 32px;
+}
+section {
+  background: white;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow:
+    0 12px 42px #1334300a,
+    0 0 0 1px #dfe7e6;
+}
+.banner {
+  background: #113c3b;
+  color: white;
+  padding: 54px 6%;
+  position: relative;
+}
+.banner svg {
+  position: absolute;
+  width: 32%;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+small {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #a1e9ce;
+  font-weight: 750;
+}
+h1 {
+  font-size: clamp(27px, 5vw, 48px);
+  letter-spacing: -0.05em;
+  margin: 7px 0 0;
+}
+.row,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.row {
+  padding: 40px 6%;
+}
+strong:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: #cd552e;
+}
+.connected:before {
+  background: #148461;
+  box-shadow: 0 0 0 4px #e1f8ed;
+}
+.checking:before {
+  background: #aabeba;
+}
+p,
+footer {
+  font-size: 14px;
+  color: #506762;
+  margin: 6px 0 0;
+}
+footer {
+  margin-top: 22px;
+  font-size: 13px;
+}
+button {
+  background: #076f63;
+  color: white;
+  border: 0;
+  border-radius: 10px;
+  padding: 13px 20px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+}
+button:hover {
+  background: #104b47;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+a {
+  color: #076f63;
+  text-underline-offset: 4px;
+}
+@media (max-width: 530px) {
+  .banner {
+    padding: 34px 6%;
+  }
+  .banner svg {
+    width: 24%;
+  }
+  .row {
+    padding-block: 24px;
+  }
+  button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: background 0.16s ease;
+  }
+}

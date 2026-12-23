@@ -1,0 +1,23 @@
+name: Verify Relay
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Verify real PostgreSQL readiness
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait db
+          npm start &
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/api/health | grep -F '"connected"'

@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: local_only
+      POSTGRES_DB: relay
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - relay_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  relay_data:
