@@ -34,3 +34,7 @@ Use tenant-scoped identifiers. Serialize conversation changes and enforce opt-ou
 A local character trigram model and deterministic rules interpret messages. An optional loopback Ollama adapter can classify allowlisted terms with Qwen. Never switch to paid inference. Keep unmasked addresses, phone numbers, names and credentials out of prompts. Business logic owns validation, consent and all TMS writes. On quota exhaustion or low confidence, use localized clarification or human review.
 
 A single application and worker simplify ownership and transactions. Free hosting can sleep, which could delay reminders. Validate deployment uptime and costs before choosing a host.
+
+## Customer and operator channels
+
+Customer URLs carry a signed chat capability in the fragment. The API checks expiry and tenant, then compares the last seen message number inside the contact lock. The same lock serializes automated decisions, desk messages, reminders and handoffs. STOP takes precedence over manual ownership. A release clears pending proposals. The operator session is an HTTP-only cookie. The application polls PostgreSQL through uncached routes, using a feed revision to skip unchanged lists. The desk exposes metadata and selected conversations only for the configured tenant.

@@ -9,3 +9,7 @@ Review the health response, simulated failure cases and live PostgreSQL behaviou
 ## Modules 2 and 3
 
 Codex generated the sandbox adapter, persistence, rule engine, local classifier and verification scripts. Local testing found that sports questions containing relative dates could trigger scheduling. They now redirect before date extraction. Review confirmations, opt-out precedence and lost-response reconciliation in the walkthrough. The default intent model has a small reference set. Qwen is optional and requires a separate local download.
+
+## Modules 4 and 5
+
+Codex helped implement the React interfaces, signed chat links, operator handoff, API routes and browser tests. A live test showed that a serviceable PIN may belong to another city. A prefix check now rejects known mismatches across the ten pilot cities. The TMS still checks serviceability. This lookup cannot validate every Indian address.

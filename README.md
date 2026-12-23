@@ -1,6 +1,6 @@
 # Relay · Delivery recovery
 
-Relay includes a Next.js status page, PostgreSQL, a Dellivery sandbox adapter and a multilingual conversation service. Complete the foundation setup below, then follow [TMS setup](docs/module-2.md) and [agent setup](docs/module-3.md). No paid inference key is required.
+Relay combines a multilingual customer chat, a recovery dashboard, PostgreSQL and the Dellivery sandbox. First complete the setup below, then follow [TMS setup](docs/module-2.md), [agent setup](docs/module-3.md), [customer chat](docs/module-4.md) and [operations desk](docs/module-5.md). No paid inference key is required.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ npm run dev
 
 On PowerShell use `Copy-Item .env.example .env` for the first command. Keep an existing .env if you have already configured one.
 
-Open http://localhost:3000 and click **Check again**. Expect **Database connected**. In a second terminal run the checks below.
+Complete the migrations and sandbox setup before opening http://localhost:3000. The homepage is the recovery desk. The health check is at the API URL below. In a second terminal run the checks below.
 
 ```bash
 curl -i http://localhost:3000/api/health
@@ -37,4 +37,4 @@ Use `docker compose down` to stop local PostgreSQL and retain its named volume. 
 - [Architecture and planned data model](ARCHITECTURE.md)
 - [AI usage](docs/ai-usage.md)
 
-No login is needed for the health page. Run `npm run format` to format changes. CI runs formatting, lint, strict type checking, tests, a production build and a database smoke test.
+Local development needs no login. Set OPS_PASSWORD for a production build at runtime. Run `npm run format` to format changes. CI runs formatting, lint, strict type checking, tests, a production build and a database smoke test.
