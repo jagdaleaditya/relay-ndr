@@ -1,0 +1,63 @@
+import { timingSafeEqual } from "node:crypto";
+import { db, fingerprint, open } from "./store";
+import { allowed, istDay } from "./tms/actions";
+import type { Failure } from "./tms/client";
+import type { Context } from "./agent/engine";
+import type { Thread } from "../ui/shared";
+export function tenant() {
+  if (!process.env.TMS_API_KEY) throw Error("Missing TMS key");
+  return fingerprint(process.env.TMS_API_KEY);
+}
+export function signed(value: string) {
+  return value + "." + fingerprint(value);
+}
+export function valid(token: string, purpose: string) {
+  const [scope, id, expiry] = token.split(".");
+  if (scope !== purpose || !id || !expiry || !(Number(expiry) > Date.now()))
+    return null;
+  const expected = Buffer.from(signed([scope, id, expiry].join("."))),
+    actual = Buffer.from(token);
+  return actual.length === expected.length && timingSafeEqual(expected, actual)
+    ? id
+    : null;
+}
+export function invite(id: string) {
+  return signed("chat." + id + "." + (Date.now() + 86400000));
+}
+export async function thread(id: string): Promise<Thread | null> {
+  const row = (
+    await db().query(
+      "SELECT c.state,c.context,f.payload FROM chats c JOIN failures f USING(tenant,ndr) WHERE c.id=$1 AND c.tenant=$2",
+      [id, tenant()],
+    )
+  ).rows[0];
+  if (!row) return null;
+  const f = open<Failure>(row.payload),
+    ctx = open<Context>(row.context);
+  const msgs = await db().query(
+    "SELECT seq,at,sender,body FROM messages WHERE chat=$1 ORDER BY seq",
+    [id],
+  );
+  return {
+    brand: f.brand,
+    awb: f.awb,
+    state: row.state,
+    city: f.address.city,
+    reason: f.reason_code,
+    lang: ctx.lang,
+    pending: !!ctx.pending,
+    days: [0, 1, 2, 3].map((i) => istDay(i)).filter((d) => allowed(d)),
+    messages: msgs.rows.map((m) => ({
+      seq: m.seq,
+      at: m.at.toISOString(),
+      sender: m.sender,
+      text: open<string>(m.body),
+    })),
+  };
+}
+export function json(data: unknown, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}

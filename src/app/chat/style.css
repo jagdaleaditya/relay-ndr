@@ -1,0 +1,133 @@
+.customer {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 20% 0, #d5eddf, transparent 54%), #eff3f1;
+}
+.phone,
+.chat-load {
+  width: min(100vw, 485px);
+  height: min(90dvh, 820px);
+  background: white;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 18px 80px #094a401a;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.chat-load {
+  padding: 20px;
+}
+.phone header,
+.summary,
+.compose,
+.pick-title,
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phone header {
+  background: #08483f;
+  color: white;
+  padding: 18px 22px;
+}
+.phone header p {
+  font-size: 12px;
+  color: #cef3e3;
+}
+.phone header > svg {
+  margin-left: auto;
+  color: #b4e4d6;
+}
+.phone h2 {
+  font-size: 18px;
+}
+.chat-logo {
+  display: grid;
+  place-items: center;
+  background: #b5f2d4;
+  color: #0a5349;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+}
+.summary {
+  justify-content: space-between;
+  padding: 12px 20px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.summary span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.phone footer {
+  padding: 12px 14px max(14px, env(safe-area-inset-bottom));
+  max-height: 60%;
+  overflow: auto;
+}
+.phone .choices {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 10px;
+}
+.phone .btn {
+  font-size: 12px;
+  padding: 8px 11px;
+  border-radius: 20px;
+  min-height: 34px;
+  gap: 5px;
+}
+.phone .btn:not(.primary) {
+  color: #006956;
+  border-color: #c5dfd5;
+}
+.compose {
+  background: #f3f6f6;
+  border-radius: 25px;
+  padding: 5px;
+}
+.compose input {
+  padding: 7px 12px;
+  border: none;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.compose button {
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  width: 40px;
+  height: 40px;
+}
+.picker form {
+  display: grid;
+  gap: 8px;
+}
+.picker .field {
+  font-size: 16px;
+}
+.pick-title {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.chat-end {
+  padding: 20px;
+  text-align: center;
+  font-weight: 700;
+}
+@media (max-width: 540px), (max-height: 560px) {
+  .phone,
+  .chat-load {
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .phone header {
+    padding: 12px 16px;
+  }
+}

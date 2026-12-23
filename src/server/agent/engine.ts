@@ -1,3 +1,4 @@
+import { matchesPilotCity } from "./city";
 import { say, language, type Lang } from "./copy";
 import { interpret } from "./model";
 import { allowed, istDay, type Action } from "../tms/actions";
@@ -90,7 +91,11 @@ export async function decide(
     )
   )
     return reply("no_promise", say(l, "noPromise"));
-  if (/\b(human|operator|talk to (?:an? )?agent)\b|इंसान|மனிதர்/i.test(text))
+  if (
+    /\b(human|operator|talk to (?:an? )?agent|talk to team|team se baat)\b|इंसान|टीम से बात|உதவி|மனிதர்/i.test(
+      text,
+    )
+  )
     return { ...reply("ops", say(l, "ops")), closed: true };
   if (
     prior.pending &&
@@ -117,6 +122,27 @@ export async function decide(
     )
   )
     return reply("clarify", say(l, "redirect") + " " + greeting(f, l));
+  const form = text.match(
+    /^(.{1,180}), landmark (.{1,100}), PIN ([1-9]\d{5})$/,
+  );
+  if (form && /\d/.test(form[1]!) && form[2]!.trim()) {
+    const line1 = form[1]!.trim(),
+      landmark = form[2]!.trim(),
+      pincode = form[3]!;
+    Object.assign(c, { line1, landmark, collect: true });
+    if (!matchesPilotCity(f.address.city, pincode) || !(await check(pincode))) {
+      delete c.pin;
+      return reply("invalid_pin", say(l, "pin"));
+    }
+    c.pin = pincode;
+    return confirm({
+      kind: "address",
+      city: f.address.city,
+      line1,
+      landmark,
+      pincode,
+    });
+  }
   const intent = await interpret(text);
   if (
     /never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
@@ -195,7 +221,12 @@ export async function decide(
         .trim();
       if (clean && clean.length <= 250) c.line1 = clean;
     }
-    if (c.pin && (!/^[1-9]\d{5}$/.test(c.pin) || !(await check(c.pin)))) {
+    if (
+      c.pin &&
+      (!/^[1-9]\d{5}$/.test(c.pin) ||
+        !matchesPilotCity(f.address.city, c.pin) ||
+        !(await check(c.pin)))
+    ) {
       delete c.pin;
       return reply("invalid_pin", say(l, "pin"));
     }

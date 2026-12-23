@@ -64,3 +64,14 @@ it("limits local model vocabulary", () => {
   );
   expect(classify("online payment")).toBe("pay");
 });
+it("rejects known cross-city updates even with a serviceable PIN", async () => {
+  const d = await send("Flat 24, Park Street, landmark School, PIN 560038");
+  expect(d.outcome).toBe("invalid_pin");
+  expect(d.context.pending).toBeUndefined();
+  const corrected = await decide(f, d.context, "110001", async () => true);
+  expect(corrected.context.pending).toMatchObject({
+    city: "Delhi",
+    line1: "Flat 24, Park Street",
+    pincode: "110001",
+  });
+});

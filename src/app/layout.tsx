@@ -1,7 +1,7 @@
 import "@fontsource-variable/manrope";
-import "./globals.css";
+import "../ui/base.css";
 export const metadata = {
-  title: "Relay · System status",
+  title: "Relay · Delivery recovery",
   description: "Delivery recovery workspace",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

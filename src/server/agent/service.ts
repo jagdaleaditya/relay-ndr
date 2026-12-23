@@ -141,7 +141,7 @@ async function perform(
     ),
   );
 }
-export async function turn(id: string, raw?: string) {
+export async function turn(id: string, raw?: string, last?: string) {
   const contact = (
     await db().query("SELECT contact FROM chats WHERE id=$1", [id])
   ).rows[0]?.contact;
@@ -153,6 +153,17 @@ export async function turn(id: string, raw?: string) {
         [id],
       )
     ).rows[0]!;
+    if (raw && !stop(raw) && last !== undefined) {
+      const latest = await db().query(
+        "SELECT seq FROM messages WHERE chat=$1 ORDER BY seq DESC LIMIT 1",
+        [id],
+      );
+      if (
+        latest.rows[0]?.seq !== last ||
+        !["waiting", "manual", "ops"].includes(row.state)
+      )
+        return null;
+    }
     const ctx = open<Context>(row.context),
       f = open<Failure>(row.payload);
     const t = await client(open<string>(row.credential));
@@ -189,6 +200,13 @@ export async function turn(id: string, raw?: string) {
               true,
             ),
       );
+    }
+    if (["manual", "ops"].includes(row.state) && !stop(raw)) {
+      return transaction(async (c) => {
+        await log(c, row, "customer_message", raw, "customer");
+        await c.query("UPDATE chats SET updated=now() WHERE id=$1", [id]);
+        return messages("");
+      });
     }
     if (row.state !== "waiting" && !stop(raw)) return messages("");
     const d = await decide(f, ctx, raw, t.serviceable).catch(() => ({

@@ -1,4 +1,5 @@
 "use client";
+import "./globals.css";
 import { useEffect, useState } from "react";
 import type { checkHealth } from "../server/health";
 type Status =
