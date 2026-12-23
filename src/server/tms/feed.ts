@@ -1,0 +1,61 @@
+import { transaction, db, locked, seal } from "../store";
+import { failure, identifier, type Client, type Failure } from "./client";
+import { z } from "zod";
+const page = z.object({
+  data: z.array(failure),
+  next_page: z.number().int().positive().nullable(),
+});
+export async function save(
+  tenant: string,
+  batch: Failure[],
+  next?: number | null,
+) {
+  await transaction(async (c) => {
+    for (const item of batch) {
+      const { awb, brand, reason_code, ndr_id, attempted_at } = item;
+      await c.query(
+        "INSERT INTO shipments VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [tenant, awb, brand],
+      );
+      const r = await c.query(
+        "INSERT INTO failures VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
+        [tenant, ndr_id, awb, reason_code, attempted_at, seal(item)],
+      );
+      if (r.rowCount)
+        await c.query(
+          "INSERT INTO timeline(tenant,ndr,event) VALUES($1,$2,'NDR_RECEIVED')",
+          [tenant, ndr_id],
+        );
+    }
+    if (next !== undefined)
+      await c.query(
+        "UPDATE tenants SET page=coalesce($2::int,1),last_scan=CASE WHEN $2 IS NULL THEN now() ELSE last_scan END WHERE id=$1",
+        [tenant, next],
+      );
+  });
+}
+export async function lookup(t: Client, awb: string) {
+  const r = page.parse(await t.request("/ndr?awb=" + identifier.parse(awb)));
+  const item = r.data
+    .filter((x) => x.awb === awb)
+    .sort((a, b) => Date.parse(b.attempted_at) - Date.parse(a.attempted_at))[0];
+  if (item) await save(t.id, [item]);
+  return item;
+}
+export async function sync(t: Client) {
+  await locked("feed" + t.id, async () => {
+    await db().query("UPDATE tenants SET wake_at=NULL WHERE id=$1", [t.id]);
+    let n: number = (
+      await db().query("SELECT page FROM tenants WHERE id=$1", [t.id])
+    ).rows[0].page;
+    while (n) {
+      const r = page.parse(
+        await t.request("/ndr?status=open&per_page=50&page=" + n),
+      );
+      if (r.next_page && r.next_page <= n) throw Error("Invalid cursor");
+      await save(t.id, r.data, r.next_page);
+      console.log("Synced page", n, r.data.length);
+      n = r.next_page ?? 0;
+    }
+  });
+}
