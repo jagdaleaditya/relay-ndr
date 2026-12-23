@@ -67,7 +67,12 @@ export async function locked<T>(key: string, work: () => Promise<T>) {
     await c.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [key]);
     return await work();
   } finally {
-    c.release(true);
+    try {
+      await c.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [key]);
+      c.release();
+    } catch {
+      c.release(true);
+    }
   }
 }
 export async function record(tenant: string, ndr: string, event: string) {

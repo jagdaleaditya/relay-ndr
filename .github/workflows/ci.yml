@@ -19,5 +19,9 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --wait db
+          export RELAY_SECRET=$(openssl rand -hex 32)
+          npm run db:migrate
+          npm run test:write
+          npm run test:agent
           npm start &
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/api/health | grep -F '"connected"'

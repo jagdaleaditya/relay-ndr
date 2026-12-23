@@ -1,0 +1,66 @@
+import { expect, it } from "vitest";
+import { decide, stop } from "../src/server/agent/engine";
+import { classify, safeWords } from "../src/server/agent/model";
+import { failure } from "../src/server/tms/client";
+const f = failure.parse({
+  ndr_id: "N",
+  awb: "A",
+  brand: "B",
+  customer: { phone: "test" },
+  address: { city: "Delhi" },
+  reason_code: "ADDRESS_ISSUE",
+  attempted_at: new Date().toISOString(),
+});
+const now = Date.parse("2026-12-21T04:00:00Z");
+const send = (text: string) =>
+  decide(f, { lang: "en" }, text, async () => true, now);
+it.each(["kal shaam", "कल शाम", "நாளை மாலை", "tomorrow evening"])(
+  "confirms %s before writing",
+  async (text) => {
+    const d = await send(text);
+    expect(d.execute).toBeUndefined();
+    expect(d.context.pending).toEqual({
+      kind: "reattempt",
+      date: "2026-12-22",
+      slot: "evening",
+    });
+    expect(
+      (await decide(f, d.context, "yes", async () => true, now)).execute,
+    ).toEqual(d.context.pending);
+    expect(
+      (await decide(f, d.context, "no", async () => true, now)).context.pending,
+    ).toBeUndefined();
+  },
+);
+it("retains the house and landmark across correction", async () => {
+  const d = await send("Flat 18, Park Road, near Metro, pin 11001");
+  expect(d.outcome).toBe("invalid_pin");
+  const next = await decide(f, d.context, "110001", async () => true);
+  expect(next.context.pending).toMatchObject({
+    line1: "Flat 18, Park Road",
+    landmark: "Metro",
+    pincode: "110001",
+  });
+  expect(
+    (await decide(f, d.context, "999999", async () => false)).outcome,
+  ).toBe("invalid_pin");
+});
+it("separates consent and abusive text", async () => {
+  expect(stop("STOP")).toBe(true);
+  expect(stop("stop bhejna band karo")).toBe(true);
+  expect((await send("You idiots, stop wasting my time")).outcome).toBe(
+    "close_politely",
+  );
+  expect((await send("STOP")).text).toBe("");
+  expect((await send("yes")).execute).toBeUndefined();
+});
+it("avoids promises and unrelated requests", async () => {
+  expect((await send("give me a refund")).outcome).toBe("no_promise");
+  expect((await send("weather tomorrow?")).outcome).toBe("redirect");
+});
+it("limits local model vocabulary", () => {
+  expect(safeWords("Raj 9876543210 at 10 Connaught Place payment link")).toBe(
+    "payment link",
+  );
+  expect(classify("online payment")).toBe("pay");
+});

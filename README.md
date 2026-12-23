@@ -1,6 +1,6 @@
 # Relay · Delivery recovery
 
-Module 1 provides a Next.js status page and a PostgreSQL readiness endpoint. No model, cloud account, TMS key or paid service is required. Shipment workflows and multilingual model integration are planned for later modules.
+Relay includes a Next.js status page, PostgreSQL, a Dellivery sandbox adapter and a multilingual conversation service. Complete the foundation setup below, then follow [TMS setup](docs/module-2.md) and [agent setup](docs/module-3.md). No paid inference key is required.
 
 ## Run locally
 
