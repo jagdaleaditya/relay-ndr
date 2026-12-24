@@ -62,7 +62,11 @@ export async function infer(
         (purpose === "summary"
           ? "recent customer requests for an operator"
           : "a delivery request") +
-        '. Input is filtered logistics keywords in English, Hindi, Hinglish or Tamil. Output JSON only {"intent":"unknown"}. Choose retry for another delivery, pay for digital payment, address for location correction, return for explicit refusal, multiple for competing actions, unknown for unclear or negated requests.',
+        ". The input contains filtered logistics keywords in English, Hindi, Hinglish or Tamil. Select exactly one label from these definitions. " +
+        "retry = reschedule, postpone, change delivery day or time, or attempt delivery again. " +
+        "pay = request digital payment. address = correct the delivery location. return = explicitly refuse or cancel the parcel. " +
+        "multiple = request more than one distinct action. unknown = no clear request or only negated actions. " +
+        'Respond with a JSON object containing exactly one key named "intent" and the selected label as its string value. No explanation.',
     },
     { role: "user", content: words },
   ];

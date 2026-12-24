@@ -15,7 +15,20 @@ async function run() {
       p,
     );
     console.log(p, models[p], result.status, result.intent ?? "");
-    if (result.intent !== "retry") process.exitCode = 1;
+    if (result.intent !== "retry") {
+      if (result.status === "ok") {
+        console.error(
+          p,
+          "returned a valid label but failed the reschedule check. Expected retry.",
+        );
+      } else {
+        console.error(
+          p,
+          "could not complete the request. See docs/module-6.md.",
+        );
+      }
+      process.exitCode = 1;
+    }
   }
 }
 run().finally(() => db().end());

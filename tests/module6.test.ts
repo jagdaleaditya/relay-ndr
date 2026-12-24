@@ -129,3 +129,18 @@ it("keeps mixed requests and safety probes out of inference", async () => {
     true,
   );
 });
+it("keeps the reschedule probe intact without prescribing a fixed answer", async () => {
+  const text = "please reschedule delivery tomorrow morning";
+  let body = "";
+  const result = await infer("groq", text, "probe", async (_, init) => {
+    body = String(init?.body);
+    return Response.json({
+      choices: [{ message: { content: '{"intent":"unknown"}' } }],
+    });
+  });
+  const [system, user] = JSON.parse(body).messages;
+  expect(user.content).toBe(text);
+  expect(system.content).toMatch(/retry.*reschedule/);
+  expect(system.content).not.toContain('{"intent":"unknown"}');
+  expect(result.intent).toBe("unknown");
+});
