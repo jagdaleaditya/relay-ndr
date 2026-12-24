@@ -1,3 +1,4 @@
+import { requestedSlot } from "./slots";
 import { matchesPilotCity } from "./city";
 import { say, language, type Lang } from "./copy";
 import { classify, interpret } from "./model";
@@ -175,7 +176,7 @@ async function propose(
     return { ...reply("ops", say(l, "handoff")), closed: true };
   if (
     prior.pending &&
-    /^(?:yes|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|go ahead|haan?|ji|sahi hai|हाँ|हां|जी|ஆம்|சரி)(?:[ ,]+(?:please|correct|confirm|do it|ji|sahi hai|सही है|சரி))?[.!। ]*$/i.test(
+    /^(?:yes|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|go ahead|haan?|ji|sahi hai|हाँ|हां|जी|ஆம்|சரி)(?:[ ,]+(?:please|correct|confirm|do it|ji|sahi hai|सही है|पक्का कर दीजिए|உறுதிப்படுத்துங்கள்|சரி))?[.!। ]*$/i.test(
       text,
     )
   ) {
@@ -225,11 +226,17 @@ async function propose(
   }
   const pay =
     /\b(upi|prepaid|online|pay now|payment link)\b|ऑनलाइन|ஆன்லைனில்/i.test(text);
+  const slot = requestedSlot(text);
   const dateHint =
+    slot !== undefined ||
     /tomorrow|today|morning|evening|afternoon|reschedule|\b(kal|parso|aaj|shaam|subah)\b|कल|परसों|நாளை|காலை|மாலை|\d{4}-\d{2}-\d{2}/i.test(
       text,
     );
-  const refusal = /cancel|return|wapas|रद्द|வேண்டாம்|ரத்து/i.test(text);
+  const refusal =
+    /never ordered|did(?:n['’]?t| not) order|cancel|return|wapas|रद्द|वापस|ரத்து|திருப்பி/i.test(
+      text,
+    ) ||
+    (slot === undefined && /வேண்டாம்/.test(text));
   const addressHint = /address|landmark|pincode|\bpin\b|पता|முகவரி/i.test(text);
   if (
     Number(pay) + Number(dateHint) + Number(refusal) + Number(addressHint) >
@@ -237,6 +244,11 @@ async function propose(
     (pay || refusal)
   )
     return { ...reply("ops", say(l, "handoff")), closed: true };
+  if (slot === null) {
+    delete c.slot;
+    delete c.day;
+    return reply("slot", say(l, "slot"));
+  }
   let intent = options.offline ? classify(text) : await interpret(text);
   if (
     intent === "unknown" &&
@@ -255,10 +267,11 @@ async function propose(
   }
 
   if (
-    /never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
+    slot === undefined &&
+    (/never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
       text,
     ) ||
-    intent === "return"
+      intent === "return")
   )
     return confirm({ kind: "rto", reason: "Customer confirmed refusal" });
   if (
@@ -278,13 +291,6 @@ async function propose(
         : /in (3|three) days/i.test(text)
           ? 3
           : undefined;
-  const slot = /morning|subah|सुबह|காலை/i.test(text)
-    ? "morning"
-    : /afternoon|dopahar|दोपहर|மதியம்/i.test(text)
-      ? "afternoon"
-      : /evening|shaam|sham\b|शाम|மாலை/i.test(text)
-        ? "evening"
-        : undefined;
   if (
     date ||
     offset !== undefined ||
