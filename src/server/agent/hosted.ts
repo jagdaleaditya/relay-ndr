@@ -1,3 +1,4 @@
+import { planInput, planOutput, type PlanInput } from "./slots";
 import { z } from "zod";
 import { db, transaction } from "../store";
 import { safeWords } from "./model";
@@ -6,7 +7,7 @@ export const models = {
   groq: "qwen/qwen3.8-27b",
 };
 type Provider = keyof typeof models;
-type Purpose = "intent" | "summary" | "probe";
+type Purpose = "intent" | "summary" | "probe" | "schedule";
 const output = z.strictObject({
   intent: z.enum(["retry", "address", "pay", "return", "multiple", "unknown"]),
 });
@@ -41,12 +42,18 @@ export async function reserve(p: Provider, purpose: Purpose) {
 }
 export async function infer(
   p: Provider,
-  text: string,
+  text: string | PlanInput,
   purpose: Purpose,
   transport = fetch,
 ) {
   const cloud = p === "cloudflare";
-  const words = safeWords(text);
+  const plan =
+    purpose === "schedule" ? planInput.safeParse(text).data : undefined;
+  const words = plan
+    ? JSON.stringify(plan)
+    : purpose !== "schedule" && typeof text === "string"
+      ? safeWords(text)
+      : "";
   if (!words) return { status: "empty" };
   const url = cloud
     ? "https://api.cloudflare.com/client/v4/accounts/" +
@@ -57,16 +64,17 @@ export async function infer(
   const messages = [
     {
       role: "system",
-      content:
-        "Classify " +
-        (purpose === "summary"
-          ? "recent customer requests for an operator"
-          : "a delivery request") +
-        ". The input contains filtered logistics keywords in English, Hindi, Hinglish or Tamil. Select exactly one label from these definitions. " +
-        "retry = reschedule, postpone, change delivery day or time, or attempt delivery again. " +
-        "pay = request digital payment. address = correct the delivery location. return = explicitly refuse or cancel the parcel. " +
-        "multiple = request more than one distinct action. unknown = no clear request or only negated actions. " +
-        'Respond with a JSON object containing exactly one key named "intent" and the selected label as its string value. No explanation.',
+      content: plan
+        ? 'Interpret anonymized delivery clauses. days are IST offsets 0..3. Use priorDay only if no new day. A possible time is weaker than a preference. Never select a negative slot. If conflicting or unclear ask. Return JSON only with intent ("retry" or "clarify"), day_offset (integer or null), preferred_slot ("morning", "afternoon", "evening" or null), excluded_slots (array of negative slots), requires_clarification (boolean). Never authorize a booking.'
+        : "Classify " +
+          (purpose === "summary"
+            ? "recent customer requests for an operator"
+            : "a delivery request") +
+          ". The input contains filtered logistics keywords in English, Hindi, Hinglish or Tamil. Select exactly one label from these definitions. " +
+          "retry = reschedule, postpone, change delivery day or time, or attempt delivery again. " +
+          "pay = request digital payment. address = correct the delivery location. return = explicitly refuse or cancel the parcel. " +
+          "multiple = request more than one distinct action. unknown = no clear request or only negated actions. " +
+          'Respond with a JSON object containing exactly one key named "intent" and the selected label as its string value. No explanation.',
     },
     { role: "user", content: words },
   ];
@@ -85,7 +93,7 @@ export async function infer(
       body: JSON.stringify({
         messages,
         temperature: 0,
-        max_tokens: 64,
+        max_tokens: plan ? 160 : 64,
         response_format: { type: "json_object" },
         ...(cloud
           ? { chat_template_kwargs: { enable_thinking: false } }
@@ -96,11 +104,17 @@ export async function infer(
     const body = await r.json();
     const payload = cloud ? body.result : body;
     const raw = payload?.response ?? payload?.choices?.[0]?.message?.content;
-    const result = output.safeParse(
+    const decoded =
       typeof raw === "string"
         ? JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ""))
-        : raw,
-    );
+        : raw;
+    if (plan) {
+      const proposal = planOutput.safeParse(decoded);
+      return proposal.success
+        ? { status: "ok", plan: proposal.data }
+        : { status: "invalid" };
+    }
+    const result = output.safeParse(decoded);
     if (!result.success) return { status: "invalid" };
     return {
       status: "ok",
@@ -123,8 +137,13 @@ export async function infer(
     };
   }
 }
-export async function hosted(text: string, purpose: Purpose, only?: Provider) {
-  const words = safeWords(text);
+export async function hosted(
+  text: string | PlanInput,
+  purpose: Purpose,
+  only?: Provider,
+) {
+  const words =
+    typeof text === "string" ? safeWords(text) : planInput.safeParse(text).data;
   let status = "disabled";
   if (words)
     for (const p of providers()) {
@@ -142,7 +161,7 @@ export async function hosted(text: string, purpose: Purpose, only?: Provider) {
           [id, result.status, Date.now() - start, result.tokens],
         );
         status = result.status;
-        if (result.intent) return { ...result, provider: p };
+        if (result.intent || result.plan) return { ...result, provider: p };
       } catch {
         status = "storage";
       }
@@ -151,5 +170,6 @@ export async function hosted(text: string, purpose: Purpose, only?: Provider) {
     status: words ? status : "empty",
     provider: "local",
     intent: undefined,
+    plan: undefined,
   };
 }

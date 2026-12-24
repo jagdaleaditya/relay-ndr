@@ -5,7 +5,7 @@ import { client, type Client, type Failure } from "../tms/client";
 import { lookup } from "../tms/feed";
 import { execute, type Action } from "../tms/actions";
 import { decide, greeting, details, stop, type Context } from "./engine";
-import { say, type Lang } from "./copy";
+import { say, retryText, type Lang } from "./copy";
 import type { PoolClient } from "pg";
 type Row = {
   id: string;
@@ -155,7 +155,9 @@ async function perform(
           ? say(l, "returned")
           : a.kind === "payment-mode"
             ? say(l, "paid")
-            : say(l, "done") + " " + details(a, l).replace(/\?$/, "");
+            : a.kind === "reattempt"
+              ? retryText(l, a.date, a.slot, true)
+              : say(l, "done") + " " + details(a, l).replace(/\?$/, "");
   return transaction((c) =>
     change(
       c,
@@ -256,6 +258,7 @@ export async function turn(
     const d = await decide(f, ctx, raw, t.serviceable, Date.now(), {
       policy: rules,
       selectedLanguage,
+      advise: async (input) => (await hosted(input, "schedule")).plan,
       assist: async (text) => (await hosted(text, "intent")).intent,
     }).catch(() => ({
       context: ctx,

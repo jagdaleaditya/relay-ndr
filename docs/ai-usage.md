@@ -21,3 +21,11 @@ Codex assisted with provider adapters, brand controls, analytics, replay and tes
 ## Module 6.3
 
 Codex helped implement request limits, operator roles, link revocation, evaluator isolation, response headers, privacy filtering, key rotation and defensive regression tests. Review the trust placed in the reverse proxy, the expiry of bearer links and the distinction between local isolation and upstream TMS access. Credential replacement must be completed on the operator's machine.
+
+## Multilingual scheduling
+
+Codex helped reproduce wrong-slot selections, test Hindi, Hinglish, Tamil, Romanized Tamil and English, and separate descriptions of a missed attempt from new instructions. Run `npm run check` for the conversation and mocked provider tests. Run `npm run benchmark` separately for the labelled local replay, including simulated silence. Neither measures accuracy on arbitrary natural language.
+
+The server recognizes dates in Indian Standard Time and three delivery windows. It asks for clarification on conflicting choices, unsupported clock times and conditional requests. Test with a fresh internal test conversation. Try “நாளை காலை வேண்டாம், மாலை வேண்டும்”, then “நாளை வேண்டாம், நாளை மறுநாள் காலை வாருங்கள்” on a Thursday. Expect Friday evening, then Saturday morning. Check the proposed date and slot before confirming. Existing confirmed actions remain unchanged.
+
+The optional schedule adviser receives only a language code, relative day numbers, slot names and clause signals. It can support a single stated preference among multiple candidates. The server checks that the selected slot, exclusions and day agree with the conversation. Provider errors, missing advice or disagreement lead to clarification. A separate affirmative reply is required before a reschedule. Existing provider limits still apply. Unfamiliar spelling, sarcasm, dialect, omitted punctuation and complex changes may require an operator. Use the team option when the proposed details are wrong.

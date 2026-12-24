@@ -1,8 +1,8 @@
-import { requestedSlot } from "./slots";
+import { schedule, type Adviser } from "./slots";
 import { matchesPilotCity } from "./city";
-import { say, language, type Lang } from "./copy";
+import { say, language, retryText, type Lang } from "./copy";
 import { classify, interpret } from "./model";
-import { allowed, istDay, type Action } from "../tms/actions";
+import { allowed, type Action } from "../tms/actions";
 import type { Failure } from "../tms/client";
 export type Context = {
   lang: Lang;
@@ -59,7 +59,23 @@ export function greeting(f: Failure, l: Lang, policy = defaults()) {
       : say(l, key))
   );
 }
+function normalize(text: string) {
+  return text
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[०-९௦-௯]/g, (d) =>
+      String(d.charCodeAt(0) - (d < "௦" ? 0x966 : 0xbe6)),
+    )
+    .trim();
+}
 export function stop(text: string) {
+  text = normalize(text).replace(/[.!।,\s]+$/, "");
+  if (
+    /^(?:stop[।!.,\s]*|बस संदेश बंद करें|मैसेज बंद करो|संदेश मत भेजो|செய்திகளை நிறுத்தவும்|மெசேஜ் அனுப்ப வேண்டாம்|msg mat bhejo|mujhe message mat karo|messages? bandh karo|stop messaging me)$/i.test(
+      text,
+    )
+  )
+    return true;
   return /^(?:please\s+)?stop(?:$|[.! ,]*(?:please|now|all|messag|text|contact|sending|calling|bhejna|sms|notifications)|[.! ]*$)|\b(?:unsubscribe|opt[ -]?out|do not contact|don['’]?t message|no more messages|message[s]? (?:mat bhej|band karo))|संदेश बंद|मैसेज मत|செய்தி அனுப்ப வேண்டாம்/i.test(
     text.trim(),
   );
@@ -90,6 +106,7 @@ export type Decision = {
 type Options = {
   policy?: Policy;
   assist?: (text: string) => Promise<string | undefined>;
+  advise?: Adviser;
   offline?: boolean;
   selectedLanguage?: Lang;
 };
@@ -101,6 +118,7 @@ export async function decide(
   now = Date.now(),
   options: Options = {},
 ): Promise<Decision> {
+  raw = normalize(raw);
   const rules = options.policy ?? defaults();
   const l = options.selectedLanguage ?? language(raw, prior.lang);
   const handoff: Decision = {
@@ -148,7 +166,12 @@ async function propose(
   });
   function confirm(a: Action) {
     c.pending = a;
-    return reply("confirmation", details(a, l) + " — " + say(l, "confirm"));
+    return reply(
+      "confirmation",
+      a.kind === "reattempt"
+        ? retryText(l, a.date, a.slot)
+        : details(a, l) + " — " + say(l, "confirm"),
+    );
   }
   if (stop(text))
     return {
@@ -163,20 +186,20 @@ async function propose(
   )
     return { ...reply("close_politely", say(l, "close")), closed: true };
   if (
-    /refund|discount|free (delivery|shipping)|cashback|छूट|रिफंड|मुफ्त|தள்ளுபடி|பணம் திரும்ப/i.test(
+    /refund|डिस्काउंट|मुफ़्त|फ्री कर|இலவச|discount|free (delivery|shipping)|cashback|छूट|रिफंड|मुफ्त|தள்ளுபடி|பணம் திரும்ப/i.test(
       text,
     )
   )
     return reply("no_promise", say(l, "noPromise"));
   if (
-    /\b(human|operator|talk to (?:an? )?agent|talk to team|team se baat)\b|इंसान|टीम से बात|உதவி|மனிதர்/i.test(
+    /\b(human|operator|talk to (?:an? )?agent|talk to team|team se baat)\b|इंसान|टीम से बात|ஆபரேட்டர்|ஊழியர்|குழுவிடம்|மனிதர|உதவி|customer care|support team|team kitta pesa|agent kitta pesa|agent se baat|insaan se baat/i.test(
       text,
     )
   )
     return { ...reply("ops", say(l, "handoff")), closed: true };
   if (
     prior.pending &&
-    /^(?:yes|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|go ahead|haan?|ji|sahi hai|हाँ|हां|जी|ஆம்|சரி)(?:[ ,]+(?:please|correct|confirm|do it|ji|sahi hai|सही है|पक्का कर दीजिए|உறுதிப்படுத்துங்கள்|சரி))?[.!। ]*$/i.test(
+    /^(?:yes|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|go ahead|haan?|han|ji haan|haan confirm karo|haan pakka|aama|aamam|seri|जी हाँ|ஆமாம்|sahi hai|हाँ|हां|जी|ஆம்|சரி)(?:[ ,]+(?:please|correct|confirm|do it|ji|sahi hai|सही है|पक्का कर दीजिए|உறுதிப்படுத்துங்கள்|சரி))?[.!। ]*$/i.test(
       text,
     )
   ) {
@@ -185,7 +208,7 @@ async function propose(
       return reply("slot", say(l, "slot"));
     return { ...reply(a.kind, ""), execute: a, closed: true };
   }
-  if (/^(no|nope|nahin?|नहीं|இல்லை)[.! ]*$/i.test(text))
+  if (/^(no|nope|nahin?|nhi|illa|illai|नहीं|नही|இல்லை)[.!। ]*$/i.test(text))
     return {
       context: { lang: l },
       outcome: "reset",
@@ -197,12 +220,21 @@ async function propose(
     )
   )
     return reply("redirect", say(l, "redirect") + " " + greeting(f, l, rules));
+  const protectedOrder =
+    /don['’]?t (?:cancel|return)|do not (?:cancel|return)|(?:cancel|return|wapas) (?:mat|nahin?|nhi)(?: karna)?|(?:कैंसल|कैनसल|रद्द|वापस) (?:मत|नहीं)(?: करना)?|(?:ரத்து|கேன்சல்) செய்ய(?: வேண்டாம்|ாதீர்கள்|க்கூடாது)|cancel (?:panna vendam|pannathinga)|திருப்பி அனுப்ப வேண்டாம்/gi;
+  const timingText = text.replace(protectedOrder, " ");
+  const protect = timingText !== text;
   if (
-    /don['’]?t (?:cancel|return)|do not (?:cancel|return)|cancel mat|no online|not online|don['’]?t want to pay/i.test(
+    /no online|not online|don['’]?t want to pay|ऑनलाइन नहीं|online nahi|ஆன்லைன் வேண்டாம்/i.test(
       text,
     )
   )
     return reply("clarify", say(l, "redirect") + " " + greeting(f, l, rules));
+  async function pinError(pin: string) {
+    if (!/^[1-9]\d{5}$/.test(pin)) return say(l, "pinFormat");
+    if (!matchesPilotCity(f.address.city, pin)) return say(l, "pinCity");
+    if (!(await check(pin))) return say(l, "pinArea");
+  }
   const form = text.match(
     /^(.{1,180}), landmark (.{1,100}), PIN ([1-9]\d{5})$/,
   );
@@ -211,9 +243,10 @@ async function propose(
       landmark = form[2]!.trim(),
       pincode = form[3]!;
     Object.assign(c, { line1, landmark, collect: true });
-    if (!matchesPilotCity(f.address.city, pincode) || !(await check(pincode))) {
+    const problem = await pinError(pincode);
+    if (problem) {
       delete c.pin;
-      return reply("invalid_pin", say(l, "pin"));
+      return reply("invalid_pin", problem);
     }
     c.pin = pincode;
     return confirm({
@@ -226,25 +259,110 @@ async function propose(
   }
   const pay =
     /\b(upi|prepaid|online|pay now|payment link)\b|ऑनलाइन|ஆன்லைனில்/i.test(text);
-  const slot = requestedSlot(text);
-  const dateHint =
-    slot !== undefined ||
-    /tomorrow|today|morning|evening|afternoon|reschedule|\b(kal|parso|aaj|shaam|subah)\b|कल|परसों|நாளை|காலை|மாலை|\d{4}-\d{2}-\d{2}/i.test(
+  const addressHint =
+    /address|landmark|pincode|\bpin\b|पता|पिनकोड|முகவரி|அஞ்சல் குறியீடு|பின்கோடு/i.test(
       text,
     );
   const refusal =
-    /never ordered|did(?:n['’]?t| not) order|cancel|return|wapas|रद्द|वापस|ரத்து|திருப்பி/i.test(
-      text,
-    ) ||
-    (slot === undefined && /வேண்டாம்/.test(text));
-  const addressHint = /address|landmark|pincode|\bpin\b|पता|முகவரி/i.test(text);
+    /never ordered|did(?:n['’]?t| not) order|cancel|return (?:it|this|my|to)|^return$|wapas|रद्द|कैंसल|वापस|ரத்து|திருப்பி|ऑर्डर किया ही नहीं|ஆர்டர் செய்யவில்லை/i.test(
+      timingText,
+    );
+  if (
+    refusal &&
+    /[?？]|\b(?:what if|can i|agar|if|kya)\b|क्या|अगर|என்ன|முடியுமா/i.test(text)
+  )
+    return reply("clarify", say(l, "redirect") + " " + greeting(f, l, rules));
+  const plan = await schedule(
+    timingText,
+    c,
+    now,
+    pay || refusal || addressHint || options.offline
+      ? undefined
+      : options.advise,
+  );
+  const dateHint =
+    !!plan || /reschedule|sunday|रविवार|ஞாயிறு/i.test(timingText);
+  if (protect && !plan) return reply("clarify", say(l, "slot"));
   if (
     Number(pay) + Number(dateHint) + Number(refusal) + Number(addressHint) >
       1 &&
-    (pay || refusal)
+    (pay || refusal || addressHint)
   )
     return { ...reply("ops", say(l, "handoff")), closed: true };
-  if (slot === null) {
+  // A delivery question may retain a valid proposal, but it never grants consent.
+  if (
+    /(?:अगर|यदि).*(?:घर पर नहीं|घर पे नहीं|नहीं मिल|उपलब्ध नहीं).*क्या|(?:what if|what happens if).*(?:not|away|miss|n['’]?t|nobody)|agar.*(?:nahi|nhi|nahin|miss).*kya|(?:வீட்டில்|வீட்ல|வீட்டில).*?(?:இல்லா|இல்லை|முடியா).*என்ன|veetla.*illa.*enna/i.test(
+      text,
+    )
+  ) {
+    const explanation = say(l, "absent");
+    const proposal = prior.pending;
+    if (
+      proposal?.kind === "reattempt" &&
+      allowed(proposal.date, now) &&
+      !dateHint &&
+      !pay &&
+      !refusal &&
+      !addressHint &&
+      !/रुको|रुकिए|बदल|रद्द|change|wait|ruko|badal|மாற்ற|வேண்டாம்|நிறுத்த/i.test(text)
+    ) {
+      const d = confirm(proposal);
+      return { ...d, text: explanation + " " + d.text };
+    }
+    delete c.day;
+    delete c.slot;
+    return reply("slot", explanation + " " + say(l, "slot"));
+  }
+  if (plan) {
+    if (plan.ambiguous) {
+      delete c.slot;
+      delete c.day;
+      if (plan.date && allowed(plan.date, now)) c.day = plan.date;
+      else if (
+        plan.reason === "choice" &&
+        !plan.date &&
+        prior.day &&
+        allowed(prior.day, now) &&
+        plan.excluded?.length
+      )
+        c.day = prior.day;
+      return reply(
+        "slot",
+        say(
+          l,
+          plan.reason === "conditional"
+            ? "condition"
+            : plan.reason === "precision"
+              ? "precision"
+              : c.day
+                ? "chooseTime"
+                : "slot",
+        ),
+      );
+    }
+    if (plan.date) {
+      if (!allowed(plan.date, now)) {
+        delete c.day;
+        delete c.slot;
+        return reply("slot", say(l, "chooseDay"));
+      }
+      if (c.day && plan.date !== c.day) delete c.slot;
+      c.day = plan.date;
+    }
+    if (plan.slot) c.slot = plan.slot;
+    if (!c.day || !allowed(c.day, now)) {
+      delete c.day;
+      return reply("slot", say(l, "chooseDay"));
+    }
+    if (!c.slot) return reply("slot", say(l, "chooseTime"));
+    return confirm({ kind: "reattempt", date: c.day, slot: c.slot });
+  }
+  if (
+    prior.pending?.kind === "reattempt" &&
+    /^(?:yes|haan|हाँ|ஆம்|जी|ok|aama)[, ]+(?:but|lekin|लेकिन|ஆனா|agar|if)|^(?:wait|ruko|रुको|பொறு)|(?:change|different|badal|बदल|மாற்ற).*(?:slot|time|समय|நேரம்)/i.test(
+      text,
+    )
+  ) {
     delete c.slot;
     delete c.day;
     return reply("slot", say(l, "slot"));
@@ -267,10 +385,11 @@ async function propose(
   }
 
   if (
-    slot === undefined &&
-    (/never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
-      text,
-    ) ||
+    !protect &&
+    (refusal ||
+      /never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
+        text,
+      ) ||
       intent === "return")
   )
     return confirm({ kind: "rto", reason: "Customer confirmed refusal" });
@@ -281,31 +400,10 @@ async function propose(
     intent === "pay"
   )
     return confirm({ kind: "payment-mode", mode: "prepaid" });
-  const date = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
-  const offset = /day after tomorrow|parso|परसों|மறுநாள்/i.test(text)
-    ? 2
-    : /tomorrow|\bkal\b|कल|நாளை/i.test(text)
-      ? 1
-      : /today|aaj|आज|இன்று/i.test(text)
-        ? 0
-        : /in (3|three) days/i.test(text)
-          ? 3
-          : undefined;
-  if (
-    date ||
-    offset !== undefined ||
-    slot ||
-    intent === "retry" ||
-    /sunday|रविवार|ஞாயிறு/i.test(text)
-  ) {
-    if (date || offset !== undefined) c.day = date ?? istDay(offset, now);
-    if (slot) c.slot = slot;
-    if (/sunday|रविवार|ஞாயிறு/i.test(text) || !c.day || !allowed(c.day, now)) {
-      delete c.day;
-      return reply("slot", say(l, "slot"));
-    }
-    if (!c.slot) return reply("slot", say(l, "slot"));
-    return confirm({ kind: "reattempt", date: c.day, slot: c.slot });
+  if (intent === "retry" || dateHint) {
+    delete c.slot;
+    delete c.day;
+    return reply("slot", say(l, "slot"));
   }
   if (
     c.collect ||
@@ -319,16 +417,18 @@ async function propose(
     if (pin) c.pin = pin;
     const landmark =
       text.match(
-        /(?:\bnear(?:by)?|landmark|opposite|beside)\s*[:\-]?\s*([^,.;]+?)(?=,|\.|;|\s+(?:pin|\d{5})|$)/i,
+        /(?:\bnear(?:by)?|landmark|opposite|beside|लैंडमार्क|அடையாளம்)\s*[:\-]?\s*([^,.;]+?)(?=,|\.|;|\s+(?:pin|\d{5})|$)/i,
       )?.[1] ??
-      text.match(/(?:^|,)\s*([^,]+?)\s+(?:ke paas|के पास|அருகில்)/i)?.[1];
+      text.match(
+        /(?:^|,)\s*([^,]+?)\s+(?:ke paas|के पास|के सामने|அருகில்|பக்கத்தில்)/i,
+      )?.[1];
     if (landmark) c.landmark = landmark.trim();
     const line =
       text.split(
         /(?:^|,?\s+)(?:near\b|landmark|opposite|beside|pin(?:code)?\b|पिनकोड|பின்கோடு)/i,
       )[0] ?? "";
     const house = line.match(
-      /(?:^|\s|:)((?:(?:flat|house|plot|unit|door|apt|building|no\.?)\s*(?:no\.?\s*)?|[A-Z]-)\d[\s\S]*|\d{1,3}[A-Za-z/-]*[, ]+\p{L}.*)/iu,
+      /(?:^|\s|:)((?:(?:flat|house|plot|मकान|फ्लैट|घर|வீடு|வீட்டு எண்|unit|door|apt|building|no\.?)\s*(?:no\.?\s*)?|[A-Z]-)\d[\s\S]*|\d{1,3}[A-Za-z/-]*[, ]+\p{L}.*)/iu,
     )?.[1];
     if (house) {
       const clean = house
@@ -337,14 +437,10 @@ async function propose(
         .trim();
       if (clean && clean.length <= 250) c.line1 = clean;
     }
-    if (
-      c.pin &&
-      (!/^[1-9]\d{5}$/.test(c.pin) ||
-        !matchesPilotCity(f.address.city, c.pin) ||
-        !(await check(c.pin)))
-    ) {
+    const problem = c.pin ? await pinError(c.pin) : undefined;
+    if (problem) {
       delete c.pin;
-      return reply("invalid_pin", say(l, "pin"));
+      return reply("invalid_pin", problem);
     }
     if (!c.line1 || !c.landmark || !c.pin)
       return reply("address", say(l, "address"));

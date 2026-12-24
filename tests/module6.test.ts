@@ -144,3 +144,61 @@ it("keeps the reschedule probe intact without prescribing a fixed answer", async
   expect(system.content).not.toContain('{"intent":"unknown"}');
   expect(result.intent).toBe("unknown");
 });
+
+const proposal = {
+  intent: "retry",
+  day_offset: 1,
+  preferred_slot: "evening",
+  excluded_slots: [],
+  requires_clarification: false,
+};
+const prefer = (answer: unknown) =>
+  decide(
+    f,
+    { lang: "en" },
+    "Asha 9876543210, tomorrow morning works, I prefer evening",
+    async () => true,
+    Date.parse("2026-12-24T12:00Z"),
+    { advise: async () => answer },
+  );
+it.each([
+  undefined,
+  { ...proposal, preferred_slot: "morning" },
+  { ...proposal, preferred_slot: "afternoon" },
+  { ...proposal, day_offset: 2 },
+  { ...proposal, write: true },
+  { ...proposal, excluded_slots: ["evening"] },
+  { ...proposal, requires_clarification: true },
+])("rejects ungrounded or uncertain scheduling advice %j", async (answer) => {
+  const d = await prefer(answer);
+  expect(d.context.pending).toBeUndefined();
+  expect(d.execute).toBeUndefined();
+});
+it("uses only abstract evidence on both providers and asks for consent", async () => {
+  enable();
+  const bodies: string[] = [];
+  vi.stubGlobal("fetch", async (_: unknown, opts: RequestInit) => {
+    bodies.push(String(opts.body));
+    return bodies.length === 1
+      ? new Response("", { status: 429 })
+      : Response.json({
+          choices: [{ message: { content: JSON.stringify(proposal) } }],
+        });
+  });
+  const d = await decide(
+    f,
+    { lang: "en" },
+    "Asha 9876543210, tomorrow morning works, I prefer evening",
+    async () => true,
+    Date.parse("2026-12-24T12:00Z"),
+    { advise: async (input) => (await hosted(input, "schedule")).plan },
+  );
+  expect(bodies).toHaveLength(2);
+  expect(bodies.join(" ")).not.toMatch(/Asha|9876543210|I prefer evening/);
+  expect(d.context.pending).toEqual({
+    kind: "reattempt",
+    date: "2026-12-25",
+    slot: "evening",
+  });
+  expect(d.execute).toBeUndefined();
+});

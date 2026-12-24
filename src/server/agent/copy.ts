@@ -12,6 +12,54 @@ const lines = {
     "आज से तीन दिन के अंदर दिन और सुबह, दोपहर या शाम चुनें। रविवार नहीं।",
     "இன்று முதல் மூன்று நாட்களுக்குள் தேதி மற்றும் காலை, மதியம் அல்லது மாலை சொல்லவும். ஞாயிறு இல்லை.",
   ],
+  chooseTime: [
+    "Which one works for you — morning, afternoon or evening?",
+    "Ek time bata dein — subah, dopahar ya shaam?",
+    "आपके लिए कौन सा एक समय ठीक है — सुबह, दोपहर या शाम?",
+    "எந்த ஒரு நேரம் உங்களுக்கு வசதியானது — காலை, மதியம் அல்லது மாலை?",
+  ],
+  chooseDay: [
+    "Which day works for you? Choose today or one of the next three days, except Sunday.",
+    "Kaunsa din theek rahega? Aaj ya agle 3 din mein se chunein, Sunday chhod kar.",
+    "कौन सा दिन ठीक रहेगा? आज से अगले तीन दिनों तक कोई भी दिन चुनें, रविवार को छोड़कर।",
+    "எந்த நாள் வசதியாக இருக்கும்? இன்று முதல் அடுத்த மூன்று நாட்களுக்குள் ஞாயிறு தவிர ஒரு நாளைத் தேர்வு செய்யுங்கள்.",
+  ],
+  condition: [
+    "I can’t book a conditional delivery. Please choose one day and one time slot.",
+    "Shart ke saath booking nahi ho sakti. Ek din aur ek time bata dein.",
+    "शर्त के आधार पर बुकिंग नहीं हो सकती। एक दिन और एक समय बताइए।",
+    "நிபந்தனையுடன் பதிவு செய்ய முடியாது. ஒரு நாளையும் ஒரு நேரத்தையும் தேர்வு செய்யுங்கள்.",
+  ],
+  precision: [
+    "I can’t guarantee an exact time. Please choose a date and a morning, afternoon or evening slot.",
+    "Exact time ki guarantee nahi hai. Date aur ek slot bata dein — subah, dopahar ya shaam.",
+    "सटीक समय की गारंटी नहीं है। तारीख और एक समय चुनें — सुबह, दोपहर या शाम।",
+    "சரியான மணிநேரத்தை உறுதி செய்ய முடியாது. தேதி மற்றும் காலை, மதியம் அல்லது மாலை நேரத்தைத் தேர்வு செய்யுங்கள்.",
+  ],
+  absent: [
+    "If nobody is available, delivery may be missed again. Choose Talk to team for help.",
+    "Agar ghar par koi nahi mila toh delivery phir miss ho sakti hai. Madad ke liye Team se baat chunein.",
+    "अगर आप घर पर नहीं मिले तो डिलीवरी फिर से छूट सकती है। मदद के लिए ‘टीम से बात’ चुनें।",
+    "வீட்டில் யாரும் இல்லாவிட்டால் மீண்டும் விநியோகம் தவறலாம். உதவிக்கு எங்கள் குழுவைத் தொடர்பு கொள்ளுங்கள்.",
+  ],
+  pinFormat: [
+    "Please send a six-digit PIN that starts with 1–9.",
+    "6 digit ka PIN bhejein. Pehla digit 0 nahi ho sakta.",
+    "छह अंकों का पिनकोड भेजें। पहला अंक शून्य नहीं हो सकता।",
+    "ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள். முதல் இலக்கம் பூஜ்ஜியமாக இருக்கக்கூடாது.",
+  ],
+  pinCity: [
+    "This PIN belongs to another city. Send a local PIN or choose Talk to team.",
+    "Yeh PIN doosre shehar ka hai. Local PIN bhejein ya Team se baat chunein.",
+    "यह पिनकोड दूसरे शहर का है। इसी शहर का पिनकोड भेजें या टीम से बात करें।",
+    "இந்தக் குறியீடு வேறு நகரத்திற்கானது. உள்ளூர் அஞ்சல் குறியீட்டை அனுப்புங்கள் அல்லது குழுவிடம் பேசுங்கள்.",
+  ],
+  pinArea: [
+    "Delivery is unavailable at that PIN. Please send another local PIN.",
+    "Is PIN par delivery available nahi hai. Doosra local PIN bhejein.",
+    "इस पिनकोड पर डिलीवरी उपलब्ध नहीं है। इसी शहर का दूसरा पिनकोड भेजें।",
+    "இந்த அஞ்சல் குறியீட்டில் விநியோகம் இல்லை. வேறு உள்ளூர் குறியீட்டை அனுப்புங்கள்.",
+  ],
   refused: [
     "Do you still want this parcel or should we return it?",
     "Parcel chahiye ya wapas bhejein?",
@@ -123,10 +171,18 @@ export function say(l: Lang, key: keyof typeof lines) {
   return lines[key][({ en: 0, hinglish: 1, hi: 2, ta: 3 } as const)[l]];
 }
 export function language(text: string, prev: Lang = "en"): Lang {
+  if (/^(?:yes|no|ok|okay|confirm|please|correct)[.! ]*$/i.test(text.trim()))
+    return prev;
+  if (
+    /\b(?:naalai|naalaiku|naalikki|naalaikku|naalaiki|naaliku|nalai|marunaal|kaalai|kalaila|maalai|madhiyam|mathiyam|venam|vendam|varunga|aama)\b/i.test(
+      text,
+    )
+  )
+    return "ta";
   if (/[\u0b80-\u0bff]/u.test(text)) return "ta";
   if (/[\u0900-\u097f]/u.test(text)) return "hi";
   if (
-    /\b(haan|han|kal|aaj|parso[n]?|nahi|nahin|hai|tha|karo|bhej\w*|chahiye|kya|bhai|sahi|lunga|mujhe|mera|karna|ji|subah|shaam|dopahar|wapas)\b/i.test(
+    /\b(haan|han|kl|kal|sham|nhi|ruko|ghar|aaj|parso[n]?|nahi|nahin|hai|tha|karo|bhej\w*|chahiye|kya|bhai|sahi|lunga|mujhe|mera|karna|ji|subah|shaam|dopahar|wapas)\b/i.test(
       text,
     )
   )
@@ -136,4 +192,26 @@ export function language(text: string, prev: Lang = "en"): Lang {
   )
     ? "en"
     : prev;
+}
+
+export function retryText(
+  l: Lang,
+  date: string,
+  slot: "morning" | "afternoon" | "evening",
+  done = false,
+) {
+  const t = say(l, slot);
+  if (done)
+    return {
+      en: `Your delivery has been rescheduled for ${date} (${t}).`,
+      hinglish: `Aapki delivery ${date} ko ${t} ke liye confirm ho gayi hai.`,
+      hi: `आपकी डिलीवरी ${date} को ${t} के लिए तय हो गई है।`,
+      ta: `${date} அன்று ${t} நேரத்தில் மீண்டும் விநியோகம் செய்ய உறுதி செய்யப்பட்டது.`,
+    }[l];
+  return {
+    en: `Shall we try again on ${date} in the ${t}? Reply yes or no.`,
+    hinglish: `${date} ko ${t} mein dobara aayein? Haan ya nahin likhein.`,
+    hi: `क्या हम ${date} को ${t} फिर आएँ? हाँ या नहीं लिखें।`,
+    ta: `${date} அன்று ${t} நேரத்தில் மீண்டும் வரலாமா? ஆம் அல்லது இல்லை எனப் பதிலளிக்கவும்.`,
+  }[l];
 }
