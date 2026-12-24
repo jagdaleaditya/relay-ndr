@@ -1,7 +1,8 @@
-import { db, open } from "./store";
-import { client, type Failure } from "./tms/client";
+import { db } from "./store";
+import { client } from "./tms/client";
 import { sync } from "./tms/feed";
-import { start, tick } from "./agent/service";
+import { openQueue } from "./outreach";
+import { tick } from "./agent/service";
 import { cleanup } from "./security";
 
 export async function cycle() {
@@ -29,21 +30,15 @@ export async function cycle() {
       await c.query("UPDATE relay_jobs SET cleaned_at=now()");
     }
     await tick(now + 15000);
-    let opened = 0;
-    const batch = await c.query(
-      "SELECT f.payload FROM failures f LEFT JOIN chats c USING(tenant,ndr) WHERE f.tenant=$1 AND c.id IS NULL ORDER BY f.attempted DESC LIMIT 100",
-      [t.id],
-    );
-    for (const row of batch.rows) {
-      if (Date.now() >= now + 30000) break;
-      await start(t, open<Failure>(row.payload));
-      opened++;
-    }
+    let opened = await openQueue(t.id, now + 25000);
     const scan = await c.query(
-      "SELECT 1 FROM tenants WHERE id=$1 AND NOT archived AND (page>1 OR wake_at IS NOT NULL OR last_scan IS NULL OR last_scan<now()-interval '2 hours')",
+      "SELECT 1 FROM tenants WHERE id=$1 AND NOT archived AND (page>1 OR wake_at IS NOT NULL OR last_scan IS NULL OR last_scan<now()-interval '6 minutes')",
       [t.id],
     );
-    if (scan.rowCount) await sync(t, 4, now + 45000);
+    if (scan.rowCount) {
+      await sync(t, 8, now + 55000);
+      opened += await openQueue(t.id, now + 70000);
+    }
     await c.query("UPDATE relay_jobs SET last_success=now()");
     await c.query("SELECT pg_advisory_unlock(70602)");
     discard = false;

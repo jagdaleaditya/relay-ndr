@@ -11,6 +11,9 @@ export type Case = {
   at: string;
   updated: string;
   created: string | null;
+  backlog?: boolean | null;
+  received?: string | null;
+  greeted?: string | null;
   action: string | null;
 };
 export type Feed = {
@@ -45,5 +48,37 @@ export function metrics(rows: Case[]) {
     saved,
     rate: contacted.length ? (100 * saved) / contacted.length : null,
     median,
+  };
+}
+
+export function outreach(rows: Case[], now: number) {
+  const onTime = (r: Case) =>
+    !!r.greeted &&
+    Date.parse(r.greeted) >= Date.parse(r.at) &&
+    Date.parse(r.greeted) - Date.parse(r.at) <= 1800000;
+  const recent = rows.filter((r) => r.backlog === false);
+  const queued = rows.filter((r) => r.state === "new" && !r.greeted);
+  const delays = rows
+    .flatMap((r) =>
+      r.greeted && r.received
+        ? [Date.parse(r.greeted) - Date.parse(r.received)]
+        : [],
+    )
+    .filter((ms) => ms >= 0)
+    .sort((a, b) => a - b);
+  const middle = Math.floor(delays.length / 2);
+  return {
+    fast: rows.filter(onTime).length,
+    backlog: rows.filter((r) => r.backlog).length,
+    recent: recent.length,
+    recentFast: recent.filter(onTime).length,
+    urgent: queued.filter(
+      (r) =>
+        now - Date.parse(r.at) >= 1200000 && now - Date.parse(r.at) <= 1800000,
+    ).length,
+    overdue: queued.filter((r) => now - Date.parse(r.at) > 1800000).length,
+    median: delays.length
+      ? (delays[middle]! + delays[Math.floor((delays.length - 1) / 2)]!) / 2
+      : null,
   };
 }

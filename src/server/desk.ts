@@ -18,9 +18,12 @@ export async function overview(version: string | null) {
   );
   if (version === revision) return { revision };
   const result = await db().query(
-    `SELECT f.ndr as id,f.awb,f.reason,f.attempted as at,f.payload,c.state,c.context,(SELECT min(at) FROM messages WHERE chat=c.id AND sender IN ('agent','operator')) AS created,
+    `WITH timing AS (
+ SELECT ndr,min(at) FILTER(WHERE event='NDR_RECEIVED') AS received,min(at) FILTER(WHERE event='contacted') AS greeted
+ FROM timeline WHERE tenant=$1 AND event IN ('NDR_RECEIVED','contacted') GROUP BY ndr
+ ) SELECT f.attempted<min(timing.received) OVER () AS backlog,timing.received,timing.greeted,f.ndr as id,f.awb,f.reason,f.attempted as at,f.payload,c.state,c.context,(SELECT min(at) FROM messages WHERE chat=c.id AND sender IN ('agent','operator')) AS created,
  coalesce(c.updated,f.attempted) as updated,(SELECT kind FROM operations WHERE tenant=f.tenant AND ndr=f.ndr AND state='verified' AND kind<>'opt-out' ORDER BY updated DESC LIMIT 1) as action
- FROM failures f LEFT JOIN chats c USING(tenant,ndr) WHERE f.tenant=$1 ORDER BY updated DESC,f.ndr`,
+ FROM failures f LEFT JOIN chats c USING(tenant,ndr) LEFT JOIN timing ON timing.ndr=f.ndr WHERE f.tenant=$1 ORDER BY updated DESC,f.ndr`,
     [id],
   );
   const items: Case[] = result.rows.map((row) => {
@@ -34,6 +37,9 @@ export async function overview(version: string | null) {
       at: row.at,
       updated: row.updated,
       created: row.created,
+      backlog: row.backlog,
+      received: row.received,
+      greeted: row.greeted,
       brand: f.brand,
       reason: row.reason,
       state: row.state ?? "new",

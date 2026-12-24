@@ -7,7 +7,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { request, reasons, languages } from "../ui/shared";
-import { metrics, type Case } from "./types";
+import { metrics, outreach, type Case } from "./types";
 import type { Results } from "../server/lab";
 import type { Policy } from "../server/agent/policy";
 import "./insights.css";
@@ -72,12 +72,12 @@ function Performance({ rows }: { rows: Case[] }) {
   const [axis, group] = useState<"brand" | "reason" | "lang" | "at">("brand"),
     [cost, edit] = useState("");
   const m = metrics(rows);
-  const fast = rows.filter(
-    (x) =>
-      x.created &&
-      Date.parse(x.created) >= Date.parse(x.at) &&
-      Date.parse(x.created) - Date.parse(x.at) <= 1800000,
-  ).length;
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const contact = outreach(rows, clock);
   const groups = new Map<string, Case[]>();
   for (const r of rows) {
     const key =
@@ -186,8 +186,8 @@ function Performance({ rows }: { rows: Case[] }) {
             <h2>Service targets</h2>
             <div className="target">
               <div>
-                <strong>{pct(fast, rows.length)}</strong>
-                <p>Contacted in 30 min</p>
+                <strong>{pct(contact.fast, rows.length)}</strong>
+                <p>Greeted within 30 min</p>
               </div>
               <div>
                 <strong>
@@ -201,9 +201,47 @@ function Performance({ rows }: { rows: Case[] }) {
               </div>
             </div>
             <p>
-              From failed attempt to first outreach, then outreach to
-              resolution. Historical imports count.
+              Measured from the failed attempt to the first chat greeting.
+              Includes historical imports.
             </p>
+            <div className="contact-stats">
+              <div>
+                <span>Failures before first import</span>
+                <b>{contact.backlog.toLocaleString("en-IN")}</b>
+              </div>
+              <div>
+                <span>Within 30 min since launch</span>
+                <b>
+                  {contact.recent
+                    ? contact.recentFast +
+                      " / " +
+                      contact.recent +
+                      " · " +
+                      pct(contact.recentFast, contact.recent)
+                    : "No new failures"}
+                </b>
+              </div>
+              <div>
+                <span>Median import to greeting</span>
+                <b>
+                  {contact.median === null
+                    ? "—"
+                    : contact.median < 60000
+                      ? "< 1 min"
+                      : Math.round(contact.median / 60000) + " min"}
+                </b>
+              </div>
+            </div>
+            <p>
+              Launch is the first recorded import. A greeting records chat
+              activity. Customer receipt is unverified.
+            </p>
+            {(contact.urgent > 0 || contact.overdue > 0) && (
+              <p role="status" className="contact-alert">
+                Awaiting first chat · {contact.urgent} due within 10 min ·{" "}
+                {contact.overdue} overdue
+              </p>
+            )}
           </article>
           <Usage />
         </div>

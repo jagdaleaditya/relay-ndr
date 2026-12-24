@@ -238,3 +238,24 @@
     justify-content: space-between;
   }
 }
+.contact-stats {
+  border-top: 1px solid var(--line, #dde7e5);
+  padding-top: 14px;
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.contact-stats > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ins p.contact-alert {
+  margin-top: 15px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #fff3df;
+  color: #834010;
+}

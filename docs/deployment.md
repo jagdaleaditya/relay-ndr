@@ -28,7 +28,7 @@ npm run build
 npm run benchmark
 ```
 
-Both private files must be ignored. Expect migration 006, 47 passing tests, PostgreSQL verification, successful build and 300 replay cases. No dependency changes. Local migration adds a jobs table.
+Both private files must be ignored. Expect migration 006, passing tests, PostgreSQL verification, successful build and 300 replay cases. No dependency changes. Local migration adds a jobs table.
 
 ## 2. Prepare the separate database
 
@@ -92,7 +92,7 @@ select last_success, cleaned_at from public.relay_jobs;
 select count(*) as opened from public.chats;
 ```
 
-Expect HTTP 200, a recent last_success and rising chat counts. A 401 means check Vault and Vercel secrets and deployment protection. If needed stop the schedule with SELECT cron.unschedule('relay-work'); and fix configuration. A scheduled SQL success alone does not prove HTTP success. Each cycle prioritizes due evaluation turns, opens up to 100 chats and processes up to four pages when scanning. Initial chat opening takes at least 40 minutes for 2,000. The scheduler scans again after two hours or on a webhook hint. Reminders may lag under load. A failed page resumes from the last committed cursor. Overlapping invocations skip work under a session lock. No local workers against the hosted DB.
+Expect HTTP 200, a recent last_success and rising chat counts. A 401 means check Vault and Vercel secrets and deployment protection. If needed stop the schedule with SELECT cron.unschedule('relay-work'); and fix configuration. A scheduled SQL success alone does not prove HTTP success. Each cycle prioritizes due evaluation turns, then opens up to 500 queued chats in groups of 50. An active scan reads up to eight pages and runs a second queue pass. The existing two-minute job resumes the scan until complete. A webhook can trigger another scan. Otherwise the next scan becomes eligible six minutes after the previous completion. This increases TMS traffic and function runtime. Review usage after enabling the release. Reminders may lag under load. A failed page resumes from the last committed cursor. Overlapping invocations skip work under a session lock. No local workers against the hosted DB.
 
 ## 6. Verify
 
@@ -105,3 +105,9 @@ Expect 200, 200, 200, 401, 400, 400. This checks availability, database, worker 
 Monitor usage on both platforms, particularly CPU, database size and outbound traffic. Two-minute scheduling uses about 21,600 requests per 30 days before visitors. Free tiers can throttle, suspend or pause. Cold starts are possible. Review metrics through January 31. Session mode is necessary for session locks. Each warm app instance can use six pooled database connections plus one health connection. Monitor connection pressure. The supplied database login has elevated access. Use a dedicated least-privilege role and review access controls before handling real customers.
 
 [Function limits](https://vercel.com/docs/functions/limitations) • [Hobby](https://vercel.com/docs/plans/hobby) • [Regions](https://vercel.com/docs/regions) • [Supabase scheduling](https://supabase.com/docs/guides/functions/schedule-functions) • [Poolers](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+## Contact timing
+
+In Insights → Performance, the overall percentage includes imported history. The startup backlog contains attempts before the first recorded NDR import for that tenant. The second measure uses attempts from that first import onward. Both measure from the failed attempt to the first automated in-app greeting. The separate import-to-greeting delay is a processing diagnostic. Neither metric proves delivery to a phone. Pending alerts use the selected period and the browser clock. Clock skew, opt-outs, and operator-only cases can affect interpretation. The batch skips busy contacts until another run and reserves space for historical records. A large burst can still take multiple cycles.
+
+Run the optional local PostgreSQL integration test with `node --env-file=.env --import tsx scripts/verify-outreach.ts` after local migrations. It uses an isolated random fixture tenant, synthetic data and a simulated two-page feed. It never calls the sandbox and cleans up its own test tenant. Keep the local connection on loopback.

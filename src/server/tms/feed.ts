@@ -59,16 +59,31 @@ export async function lookup(t: Client, awb: string) {
 }
 export async function sync(t: Client, limit = Infinity, until = Infinity) {
   await locked("feed" + t.id, async () => {
-    await db().query("UPDATE tenants SET wake_at=NULL WHERE id=$1", [t.id]);
     let n: number = (
       await db().query("SELECT page FROM tenants WHERE id=$1", [t.id])
     ).rows[0].page;
+    // Keep hints arriving during a multi-cycle scan for the next pass.
+    if (n === 1 && limit > 0 && Date.now() < until)
+      await db().query("UPDATE tenants SET wake_at=NULL WHERE id=$1", [t.id]);
     while (n && limit-- > 0 && Date.now() < until) {
       const r = page.parse(
         await t.request("/ndr?status=open&per_page=50&page=" + n),
       );
       if (r.next_page && r.next_page <= n) throw Error("Invalid cursor");
-      await save(t.id, r.data, r.next_page);
+      // Existing failures are immutable. Avoid re-encrypting and uploading every known payload.
+      const known = new Set(
+        (
+          await db().query(
+            "SELECT ndr FROM failures WHERE tenant=$1 AND ndr=ANY($2::text[])",
+            [t.id, r.data.map((item) => item.ndr_id)],
+          )
+        ).rows.map((x) => x.ndr),
+      );
+      await save(
+        t.id,
+        r.data.filter((item) => !known.has(item.ndr_id)),
+        r.next_page,
+      );
       console.log("Synced page", n, r.data.length);
       n = r.next_page ?? 0;
     }
