@@ -131,7 +131,7 @@ export async function schedule(
     /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|रविवार|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|ஞாயிறு|திங்கள்|செவ்வாய்|புதன்|வியாழன்|வெள்ளி|சனி/i;
   if (weekday.test(text)) return ask("day");
   const precise =
-    /\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?\b|baje|बजे|மணி)|\d{1,2}:\d\d|\b(?:before|after|at) \d{1,2}\b|(?:छह|छः|सात|आठ|नौ|दस|पाँच|पांच) बजे|(?:ஐந்து|ஆறு|ஏழு|எட்டு) மணி|\b(?:at|after|before) (?:six|seven|eight|nine|ten)\b/i;
+    /\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?\b|baje|bje|bajey|बजे|மணி)|\d{1,2}:\d\d|\b(?:before|after|at) \d{1,2}\b|(?:छह|छः|सात|आठ|नौ|दस|पाँच|पांच) बजे|(?:ஐந்து|ஆறு|ஏழு|எட்டு) மணி|\b(?:at|after|before) (?:six|seven|eight|nine|ten)\b/i;
   if (precise.test(text)) return ask("precision");
   if (!allSlots.length && !allDays.length) {
     if (

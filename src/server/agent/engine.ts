@@ -76,7 +76,7 @@ export function stop(text: string) {
     )
   )
     return true;
-  return /^(?:please\s+)?stop(?:$|[.! ,]*(?:please|now|all|messag|text|contact|sending|calling|bhejna|sms|notifications)|[.! ]*$)|\b(?:unsubscribe|opt[ -]?out|do not contact|don['’]?t message|no more messages|message[s]? (?:mat bhej|band karo))|संदेश बंद|मैसेज मत|செய்தி அனுப்ப வேண்டாம்/i.test(
+  return /^(?:please\s+)?stop(?:$|[.! ,]*(?:please|now|all|messag|text|contact|sending|calling|bhejna|sms|notifications)|[.! ]*$)|\b(?:unsubscribe|opt[ -]?out|(?:do not|don['’]?t) (?:contact|message|text|send (?:me )?(?:any (?:more )?)?(?:messages|texts))|no more messages|message[s]? (?:mat bhej|band karo))|संदेश बंद|मैसेज मत|செய்தி அனுப்ப வேண்டாம்/i.test(
     text.trim(),
   );
 }
@@ -192,7 +192,7 @@ async function propose(
   )
     return reply("no_promise", say(l, "noPromise"));
   if (
-    /\b(human|operator|talk to (?:an? )?agent|talk to team|team se baat)\b|इंसान|टीम से बात|ஆபரேட்டர்|ஊழியர்|குழுவிடம்|மனிதர|உதவி|customer care|support team|team kitta pesa|agent kitta pesa|agent se baat|insaan se baat/i.test(
+    /\b(human|operator|(?:talk|speak) to (?:an? )?(?:agent|person|representative)|talk to team|team se baat)\b|इंसान|टीम से बात|ஆபரேட்டர்|ஊழியர்|குழுவிடம்|மனிதர|உதவி|customer care|support team|team kitta pesa|agent kitta pesa|agent se baat|insaan se baat/i.test(
       text,
     )
   )
@@ -221,15 +221,14 @@ async function propose(
   )
     return reply("redirect", say(l, "redirect") + " " + greeting(f, l, rules));
   const protectedOrder =
-    /don['’]?t (?:cancel|return)|do not (?:cancel|return)|(?:cancel|return|wapas) (?:mat|nahin?|nhi)(?: karna)?|(?:कैंसल|कैनसल|रद्द|वापस) (?:मत|नहीं)(?: करना)?|(?:ரத்து|கேன்சல்) செய்ய(?: வேண்டாம்|ாதீர்கள்|க்கூடாது)|cancel (?:panna vendam|pannathinga)|திருப்பி அனுப்ப வேண்டாம்/gi;
+    /(?:don['’]?t|do not|never|no need to|not interested in)(?: want to)? (?:cancel|return)|(?:cancel|return|wapas) (?:mat|nahin?|nhi)(?: karna)?|(?:कैंसल|कैनसल|रद्द|वापस) (?:करना )?(?:मत|नहीं)(?: करना)?|(?:ரத்து|கேன்சல்) செய்ய(?: வேண்டாம்|ாதீர்கள்|க்கூடாது)|cancel (?:panna vendam|pannathinga)|திருப்பி அனுப்ப வேண்டாம்/gi;
   const timingText = text.replace(protectedOrder, " ");
   const protect = timingText !== text;
-  if (
-    /no online|not online|don['’]?t want to pay|ऑनलाइन नहीं|online nahi|ஆன்லைன் வேண்டாம்/i.test(
-      text,
-    )
-  )
-    return reply("clarify", say(l, "redirect") + " " + greeting(f, l, rules));
+  // Declining a payment method does not imply refusing the shipment.
+  const declinedPayment =
+    /(?:don['’]?t|do not|won['’]?t|no|not|never) (?:want (?:to |a )?|switch to |send (?:a |me )?)?(?:pay\b|online|upi|prepaid|payment link)|(?:online|upi|prepaid|payment link) (?:pay |payment |karna )?(?:nahi[n]?|nhi|mat|vendam|venam)|(?:ऑनलाइन|यूपीआई|प्रीपेड|पेमेंट लिंक) (?:पेमेंट |भुगतान |करना )?(?:नहीं|मत)|(?:ஆன்லைனில்|ஆன்லைன்|யுபிஐ|முன்பணம்)(?: பணம்)?(?: செலுத்த| கட்ட)? வேண்டாம்/i;
+  if (declinedPayment.test(text))
+    return reply("clarify", say(l, "declinedPayment"));
   async function pinError(pin: string) {
     if (!/^[1-9]\d{5}$/.test(pin)) return say(l, "pinFormat");
     if (!matchesPilotCity(f.address.city, pin)) return say(l, "pinCity");

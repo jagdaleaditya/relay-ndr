@@ -97,6 +97,12 @@ const lines = {
     "மீண்டும் விநியோகம்",
   ],
   change: ["Update address", "Address badlein", "पता बदलें", "முகவரி மாற்றம்"],
+  declinedPayment: [
+    "I haven’t changed your payment method. Would you like to reschedule or talk to the team?",
+    "Payment ka tareeka nahi badla hai. Delivery ka din badlein ya team se baat karein?",
+    "भुगतान का तरीका नहीं बदला है। डिलीवरी का दिन बदलें या टीम से बात करें?",
+    "பணம் செலுத்தும் முறை மாற்றப்படவில்லை. விநியோக நாளை மாற்ற வேண்டுமா அல்லது குழுவுடன் பேச வேண்டுமா?",
+  ],
   prepaid: [
     "Switch to prepaid and request a payment link?",
     "Prepaid karein aur payment link mangayein?",
