@@ -42,3 +42,7 @@ Local development needs no login. Set OPS_PASSWORD for a production build at run
 ## Insights and AI
 
 Run `npm run db:migrate` before restarting the web app and workers. See [Module 6](docs/module-6.md) for the optional free-account providers, private evaluation data, policy controls and metrics. Local operation requires no hosted AI.
+
+## Security
+
+See [operator access, request limits, private links and key rotation](docs/security.md). Run `npm run test:security` against local Compose after migrations. It uses a disposable PostgreSQL schema and simulated TMS responses. No live sandbox writes are required.

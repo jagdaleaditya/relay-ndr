@@ -12,3 +12,6 @@ next-env.d.ts
 .DS_Store
 data/
 /AGENTS.md
+*.dump
+*.backup
+*.rotation

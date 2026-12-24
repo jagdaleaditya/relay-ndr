@@ -40,12 +40,12 @@ export function retryDelay(header: string | null, attempt: number) {
 async function reserve(id: string) {
   for (;;) {
     const result = await db().query(
-      "UPDATE tenants SET next_call=clock_timestamp()+interval '2100 milliseconds' WHERE id=$1 AND next_call<=clock_timestamp() RETURNING id",
+      "INSERT INTO tms_slots VALUES($1,clock_timestamp()+interval '2100 milliseconds') ON CONFLICT(id) DO UPDATE SET next_call=excluded.next_call WHERE tms_slots.next_call<=clock_timestamp() RETURNING id",
       [id],
     );
     if (result.rowCount) return;
     const r = await db().query(
-      "SELECT extract(epoch FROM next_call-clock_timestamp())*1000 AS ms FROM tenants WHERE id=$1",
+      "SELECT extract(epoch FROM next_call-clock_timestamp())*1000 AS ms FROM tms_slots WHERE id=$1",
       [id],
     );
     if (!r.rowCount) throw Error("Unknown tenant");
@@ -54,15 +54,27 @@ async function reserve(id: string) {
     await sleep(Math.max(25, ms));
   }
 }
-export async function client(key: string) {
-  const id = fingerprint(key);
-  await db().query(
-    "INSERT INTO tenants(id,credential) VALUES($1,$2) ON CONFLICT DO NOTHING",
-    [id, seal(key)],
-  );
+export async function client(key: string, evaluation = false) {
+  const id = fingerprint(evaluation ? "evaluation:" + key : key);
+  const slot = fingerprint("rate:" + key);
+  async function register() {
+    await db().query(
+      "INSERT INTO tenants(id,credential,evaluation) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET touched=now() WHERE tenants.evaluation AND NOT tenants.archived",
+      [id, seal(key), evaluation],
+    );
+  }
+  if (!evaluation) await register();
+  else if (
+    (
+      await db().query("SELECT 1 FROM tenants WHERE id=ANY($1) AND archived", [
+        [id, fingerprint(key)],
+      ])
+    ).rowCount
+  )
+    throw new RemoteError(403);
   async function request(path: string, body?: unknown, operation?: string) {
     for (let attempt = 0; attempt < 4; attempt++) {
-      await reserve(id);
+      await reserve(slot);
       let response: Response | undefined;
       try {
         response = await fetch(base + path, {
@@ -77,7 +89,11 @@ export async function client(key: string) {
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(8000),
         });
-        if (response.ok) return (await response.json()) as unknown;
+        if (response.ok) {
+          const result = (await response.json()) as unknown;
+          if (evaluation && path.startsWith("/ndr?")) await register();
+          return result;
+        }
       } catch {
         response = undefined;
       }
@@ -88,8 +104,8 @@ export async function client(key: string) {
       );
       if (status === 429)
         await db().query(
-          "UPDATE tenants SET next_call=greatest(next_call,clock_timestamp()+$2*interval '1 millisecond') WHERE id=$1",
-          [id, delay],
+          "UPDATE tms_slots SET next_call=greatest(next_call,clock_timestamp()+$2*interval '1 millisecond') WHERE id=$1",
+          [slot, delay],
         );
       if (
         body ||

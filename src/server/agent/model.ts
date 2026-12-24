@@ -77,6 +77,11 @@ const vocabulary = new Set(
 );
 export function safeWords(text: string) {
   return text
+    .normalize("NFKC")
+    .replace(
+      /(?:https?:\/\/|www\.)\S+|\S+@\S+|\S*\p{N}\S*|\b(?:bearer|password|otp|token|secret)\b\s*[:=]?\s*\S+/giu,
+      " ",
+    )
     .toLowerCase()
     .split(/[^\p{L}\p{M}]+/u)
     .filter((word) => vocabulary.has(word))

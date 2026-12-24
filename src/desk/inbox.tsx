@@ -2,6 +2,7 @@ import { Brief } from "./insights";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  Link2Off,
   Copy,
   Check,
   Clock3,
@@ -23,6 +24,7 @@ const labels: Record<string, string> = {
   customer_message: "Customer replied",
   confirmation: "Confirmation requested",
   invalid_pin: "Pincode rejected",
+  "operator.revoke": "Earlier chat links revoked",
   "operator.take": "Operator took over",
   "operator.release": "Automation resumed",
   "operator.reply": "Operator replied",
@@ -149,6 +151,24 @@ export function Conversation({
             <div className="controls">
               <Badge state={state} />
               <div className="chat-links">
+                <button
+                  className="copy-link"
+                  disabled={!!sending}
+                  aria-label="Revoke previous links"
+                  title="Revoke previous links"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Invalidate all previous customer links for this chat? You can copy a fresh link afterwards.",
+                      )
+                    ) {
+                      copy(false);
+                      void command("revoke");
+                    }
+                  }}
+                >
+                  <Link2Off size={16} />
+                </button>
                 <button
                   className="copy-link"
                   aria-label={copied ? "Copied" : "Copy private chat link"}

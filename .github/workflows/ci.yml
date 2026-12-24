@@ -23,5 +23,6 @@ jobs:
           npm run db:migrate
           npm run test:write
           npm run test:agent
+          npm run test:security
           npm start &
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/api/health | grep -F '"connected"'

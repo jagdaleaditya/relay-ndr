@@ -48,7 +48,7 @@ export async function overview(version: string | null) {
 async function find(ndr: string) {
   return (
     await db().query(
-      "SELECT f.payload,c.id,c.contact,c.owner,c.state,c.lease_until FROM failures f LEFT JOIN chats c USING(tenant,ndr) WHERE f.tenant=$1 AND f.ndr=$2",
+      "SELECT f.payload,c.id,c.access_id,c.contact,c.owner,c.state,c.lease_until FROM failures f LEFT JOIN chats c USING(tenant,ndr) WHERE f.tenant=$1 AND f.ndr=$2",
       [tenant(), ndr],
     )
   ).rows[0];
@@ -71,7 +71,7 @@ export async function detail(
     events,
     mine: row.owner === operator,
     available: !row.owner || row.lease_until <= new Date(),
-    link: row.id ? "/chat#" + invite(row.id) : "",
+    link: row.id ? "/chat#" + invite(row.access_id) : "",
     remark: f.courier_remark ?? "",
     amount: Number(f.cod_amount) || 0,
   };
@@ -105,6 +105,17 @@ export async function command(
         )
       ).rows[0];
       if (!r) return false;
+      if (action === "revoke") {
+        await c.query(
+          "UPDATE chats SET access_id=gen_random_uuid(),updated=now() WHERE id=$1",
+          [row.id],
+        );
+        await c.query(
+          "INSERT INTO timeline(tenant,ndr,event) VALUES($1,$2,'operator.revoke')",
+          [tenant(), ndr],
+        );
+        return true;
+      }
       const mine = r.owner === operator;
       if (action === "take") {
         if (

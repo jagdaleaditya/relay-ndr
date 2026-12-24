@@ -22,6 +22,13 @@ export function valid(token: string, purpose: string) {
     ? id
     : null;
 }
+export async function chatAccess(access: string) {
+  const r = await db().query(
+    "SELECT id FROM chats WHERE access_id=$1 AND tenant=$2",
+    [access, tenant()],
+  );
+  return r.rows[0]?.id as string | undefined;
+}
 export function invite(id: string) {
   return signed("chat." + id + "." + (Date.now() + 86400000));
 }
@@ -37,7 +44,7 @@ export async function thread(id: string): Promise<Thread | null> {
     ctx = open<Context>(row.context);
   const rules = await policy(row.tenant, f.brand);
   const msgs = await db().query(
-    "SELECT seq,at,sender,body FROM messages WHERE chat=$1 ORDER BY seq",
+    "SELECT * FROM (SELECT seq,at,sender,body FROM messages WHERE chat=$1 ORDER BY seq DESC LIMIT 200) recent ORDER BY seq",
     [id],
   );
   return {

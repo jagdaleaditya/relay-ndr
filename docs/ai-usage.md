@@ -17,3 +17,7 @@ Codex helped implement the React interfaces, signed chat links, operator handoff
 ## Module 6
 
 Codex assisted with provider adapters, brand controls, analytics, replay and tests. The 300 labelled samples are development fixtures. In eight separate probes the local baseline asked for clarification on three indirect reschedule requests. Compare those cases under your own configured accounts. Record model, date and observed errors before claiming any improvement. A missing or invalid model response cannot authorize a write.
+
+## Module 6.3
+
+Codex helped implement request limits, operator roles, link revocation, evaluator isolation, response headers, privacy filtering, key rotation and defensive regression tests. Review the trust placed in the reverse proxy, the expiry of bearer links and the distinction between local isolation and upstream TMS access. Credential replacement must be completed on the operator's machine.

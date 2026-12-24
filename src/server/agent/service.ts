@@ -14,6 +14,8 @@ type Row = {
   context: string;
   contact: string;
   credential: string;
+  evaluation: boolean;
+  access_id: string;
   payload: string;
   state: string;
   reminded: boolean;
@@ -99,10 +101,24 @@ export async function start(t: Client, f: Failure) {
   );
 }
 export async function begin(key: string, awb: string) {
-  const t = await client(key);
+  const t = await client(key, true);
   const f = await lookup(t, awb);
   if (!f) return null;
-  return start(t, f);
+  const started = await start(t, f);
+  const access = await db().query(
+    `INSERT INTO eval_sessions AS e(chat) VALUES($1)
+ ON CONFLICT(chat) DO UPDATE SET id=CASE WHEN e.expires<=now() THEN gen_random_uuid() ELSE e.id END,
+ expires=CASE WHEN e.expires<=now() THEN excluded.expires ELSE e.expires END RETURNING id`,
+    [started.conversation_id],
+  );
+  return { ...started, conversation_id: access.rows[0].id };
+}
+export async function evaluationTurn(id: string, text: string) {
+  const result = await db().query(
+    "SELECT e.chat FROM eval_sessions e JOIN chats c ON e.chat=c.id JOIN tenants t ON c.tenant=t.id WHERE e.id=$1 AND e.expires>now() AND t.evaluation AND NOT t.archived",
+    [id],
+  );
+  return result.rowCount ? turn(result.rows[0].chat, text) : null;
 }
 async function change(
   c: PoolClient,
@@ -156,6 +172,7 @@ export async function turn(
   raw?: string,
   last?: string,
   selectedLanguage?: Lang,
+  access?: string,
 ) {
   const contact = (
     await db().query("SELECT contact FROM chats WHERE id=$1", [id])
@@ -164,10 +181,11 @@ export async function turn(
   return locked(contact, async () => {
     const row = (
       await db().query<Row>(
-        "SELECT c.*,f.payload,t.credential FROM chats c JOIN failures f USING(tenant,ndr) JOIN tenants t ON t.id=c.tenant WHERE c.id=$1",
+        "SELECT c.*,f.payload,t.credential,t.evaluation FROM chats c JOIN failures f USING(tenant,ndr) JOIN tenants t ON t.id=c.tenant WHERE c.id=$1 AND NOT t.archived",
         [id],
       )
     ).rows[0]!;
+    if (!row || (access && row.access_id !== access)) return null;
     if (raw && !stop(raw) && last !== undefined) {
       const latest = await db().query(
         "SELECT seq FROM messages WHERE chat=$1 ORDER BY seq DESC LIMIT 1",
@@ -181,7 +199,7 @@ export async function turn(
     }
     const ctx = open<Context>(row.context),
       f = open<Failure>(row.payload);
-    const t = await client(open<string>(row.credential));
+    const t = await client(open<string>(row.credential), row.evaluation);
     if (row.state === "executing" && ctx.pending && (!raw || !stop(raw)))
       return perform(row, t, f, ctx, ctx.pending);
     if (
@@ -280,7 +298,8 @@ export async function turn(
 }
 export async function tick() {
   const due = await db().query(
-    "SELECT id FROM chats WHERE due<=now() ORDER BY due LIMIT 100",
+    "SELECT c.id FROM chats c JOIN tenants t ON c.tenant=t.id WHERE NOT t.archived AND (t.evaluation OR t.id=$1) AND due<=now() ORDER BY due LIMIT 100",
+    [process.env.TMS_API_KEY ? fingerprint(process.env.TMS_API_KEY) : null],
   );
   for (const r of due.rows) await turn(r.id);
 }

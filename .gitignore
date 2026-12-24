@@ -11,3 +11,6 @@ next-env.d.ts
 *.pem
 .DS_Store
 data/
+*.dump
+*.backup
+*.rotation

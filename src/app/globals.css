@@ -1271,3 +1271,13 @@ tbody tr {
     width: 46%;
   }
 }
+@media (max-width: 430px) {
+  .controls {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chat-links {
+    margin-left: auto;
+    gap: 6px;
+  }
+}

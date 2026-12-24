@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { turn } from "../../../../../../server/agent/service";
+import { evaluationTurn } from "../../../../../../server/agent/service";
 import { endpoint } from "../../../../../../server/agent/http";
 export async function POST(
   req: Request,
@@ -9,6 +9,7 @@ export async function POST(
   return endpoint(
     req,
     z.object({ text: z.string().trim().min(1).max(1500) }),
-    async (v) => (z.uuid().safeParse(id).success ? turn(id, v.text) : null),
+    async (v) =>
+      z.uuid().safeParse(id).success ? evaluationTurn(id, v.text) : null,
   );
 }

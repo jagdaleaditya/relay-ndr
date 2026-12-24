@@ -24,24 +24,23 @@ export function db() {
   }
   return shared.relayStore;
 }
-function secret() {
-  const value = process.env.RELAY_SECRET;
+function secret(value = process.env.RELAY_SECRET) {
   if (!value || !/^[a-f0-9]{64}$/i.test(value))
     throw Error("Missing RELAY_SECRET");
   return Buffer.from(value, "hex");
 }
-export function fingerprint(value: string) {
-  return createHmac("sha256", secret()).update(value).digest("hex");
+export function fingerprint(value: string, key?: string) {
+  return createHmac("sha256", secret(key)).update(value).digest("hex");
 }
-export function seal(value: unknown) {
+export function seal(value: unknown, key?: string) {
   const iv = randomBytes(12),
-    c = createCipheriv("aes-256-gcm", secret(), iv);
+    c = createCipheriv("aes-256-gcm", secret(key), iv);
   const data = Buffer.concat([c.update(JSON.stringify(value)), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), data]).toString("base64");
 }
-export function open<T>(value: string): T {
+export function open<T>(value: string, key?: string): T {
   const raw = Buffer.from(value, "base64"),
-    c = createDecipheriv("aes-256-gcm", secret(), raw.subarray(0, 12));
+    c = createDecipheriv("aes-256-gcm", secret(key), raw.subarray(0, 12));
   c.setAuthTag(raw.subarray(12, 28));
   return JSON.parse(
     Buffer.concat([c.update(raw.subarray(28)), c.final()]).toString(),

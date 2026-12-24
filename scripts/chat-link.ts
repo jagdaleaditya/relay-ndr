@@ -16,7 +16,13 @@ async function run() {
   );
   console.log(
     "Private customer link, valid for 24 hours\nhttp://localhost:3000/chat#" +
-      invite(chat.conversation_id),
+      invite(
+        (
+          await db().query("SELECT access_id FROM chats WHERE id=$1", [
+            chat.conversation_id,
+          ])
+        ).rows[0].access_id,
+      ),
   );
 }
 run().finally(() => db().end());
