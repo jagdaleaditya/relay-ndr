@@ -29,7 +29,9 @@
     "ai:check": "tsx --env-file-if-exists=.env scripts/ai-check.ts",
     "security:rotate": "tsx --env-file-if-exists=.env scripts/rotate.ts",
     "security:cleanup": "tsx --env-file-if-exists=.env scripts/cleanup.ts",
-    "test:security": "tsx --env-file-if-exists=.env scripts/verify-security.ts"
+    "test:security": "tsx --env-file-if-exists=.env scripts/verify-security.ts",
+    "cloud:prepare": "tsx scripts/cloud.ts prepare",
+    "cloud:check": "tsx scripts/check-live.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",

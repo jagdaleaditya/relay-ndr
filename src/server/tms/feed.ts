@@ -11,21 +11,36 @@ export async function save(
   next?: number | null,
 ) {
   await transaction(async (c) => {
-    for (const item of batch) {
-      const { awb, brand, reason_code, ndr_id, attempted_at } = item;
+    if (batch.length) {
+      // Keep raw customer fields inside the encrypted payload.
+      const rows = JSON.stringify(
+        batch.map((item) => ({
+          awb: item.awb,
+          brand: item.brand,
+          ndr: item.ndr_id,
+          reason: item.reason_code,
+          attempted: item.attempted_at,
+          payload: seal(item),
+        })),
+      );
       await c.query(
-        "INSERT INTO shipments VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-        [tenant, awb, brand],
+        `INSERT INTO shipments (tenant,awb,brand)
+         SELECT $1,awb,brand FROM jsonb_to_recordset($2::jsonb) AS r(awb text, brand text)
+         ON CONFLICT DO NOTHING`,
+        [tenant, rows],
       );
-      const r = await c.query(
-        "INSERT INTO failures VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
-        [tenant, ndr_id, awb, reason_code, attempted_at, seal(item)],
+      await c.query(
+        `WITH added AS (
+           INSERT INTO failures (tenant,ndr,awb,reason,attempted,payload)
+           SELECT $1,ndr,awb,reason,attempted,payload
+           FROM jsonb_to_recordset($2::jsonb) AS r(
+             ndr text,awb text,reason text,attempted timestamptz,payload text)
+           ON CONFLICT DO NOTHING RETURNING tenant,ndr
+         )
+         INSERT INTO timeline(tenant,ndr,event)
+         SELECT tenant,ndr,'NDR_RECEIVED' FROM added`,
+        [tenant, rows],
       );
-      if (r.rowCount)
-        await c.query(
-          "INSERT INTO timeline(tenant,ndr,event) VALUES($1,$2,'NDR_RECEIVED')",
-          [tenant, ndr_id],
-        );
     }
     if (next !== undefined)
       await c.query(
@@ -42,13 +57,13 @@ export async function lookup(t: Client, awb: string) {
   if (item) await save(t.id, [item]);
   return item;
 }
-export async function sync(t: Client) {
+export async function sync(t: Client, limit = Infinity, until = Infinity) {
   await locked("feed" + t.id, async () => {
     await db().query("UPDATE tenants SET wake_at=NULL WHERE id=$1", [t.id]);
     let n: number = (
       await db().query("SELECT page FROM tenants WHERE id=$1", [t.id])
     ).rows[0].page;
-    while (n) {
+    while (n && limit-- > 0 && Date.now() < until) {
       const r = page.parse(
         await t.request("/ndr?status=open&per_page=50&page=" + n),
       );

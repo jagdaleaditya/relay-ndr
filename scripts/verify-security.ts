@@ -1,3 +1,4 @@
+import { cycle } from "../src/server/jobs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db, open, fingerprint } from "../src/server/store";
@@ -52,6 +53,21 @@ async function run() {
       attempted_at: new Date().toISOString(),
     });
     await save(t.id, [f]);
+    globalThis.fetch = async () =>
+      Response.json({ data: [f], next_page: null });
+    const lock = await db().connect();
+    try {
+      await lock.query("SELECT pg_advisory_lock(70602)");
+      assert.deepEqual(await cycle(), { busy: true });
+    } finally {
+      lock.release(true);
+    }
+    assert.equal((await cycle()).opened, 1);
+    assert.equal((await cycle()).opened, 0);
+    assert.equal(
+      (await db().query("SELECT count(*)::int AS n FROM messages")).rows[0].n,
+      1,
+    );
     const primary = await start(t, f);
     assert.equal(await evaluationTurn(primary.conversation_id, "yes"), null);
     const old = (await db().query("SELECT access_id FROM chats")).rows[0]

@@ -296,10 +296,13 @@ export async function turn(
     return response;
   });
 }
-export async function tick() {
+export async function tick(until = Infinity) {
   const due = await db().query(
-    "SELECT c.id FROM chats c JOIN tenants t ON c.tenant=t.id WHERE NOT t.archived AND (t.evaluation OR t.id=$1) AND due<=now() ORDER BY due LIMIT 100",
+    "SELECT c.id FROM chats c JOIN tenants t ON c.tenant=t.id WHERE NOT t.archived AND (t.evaluation OR t.id=$1) AND due<=now() ORDER BY t.evaluation DESC, (c.state='executing') DESC,due LIMIT 100",
     [process.env.TMS_API_KEY ? fingerprint(process.env.TMS_API_KEY) : null],
   );
-  for (const r of due.rows) await turn(r.id);
+  for (const r of due.rows) {
+    if (Date.now() >= until) break;
+    await turn(r.id);
+  }
 }

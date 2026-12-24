@@ -1,3 +1,4 @@
+import { db } from "./store";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { decide, type Context } from "./agent/engine";
@@ -114,6 +115,13 @@ export async function evaluate(
       rows.push({ ...(await score(r, true)), baseline: baseline.actual });
     }
     return rows;
+  }
+  if (process.env.VERCEL) {
+    const scores = (await db().query("select replay_scores from relay_jobs"))
+      .rows[0]?.replay_scores;
+    if (!Array.isArray(scores) || scores.length !== 300)
+      throw Error("Run cloud bootstrap first");
+    return scores as Awaited<ReturnType<typeof score>>[];
   }
   const data = (await readFile(file, "utf8"))
     .trim()

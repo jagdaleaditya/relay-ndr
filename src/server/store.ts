@@ -1,3 +1,4 @@
+import { pgOptions } from "./cloud";
 import {
   createCipheriv,
   createDecipheriv,
@@ -13,8 +14,9 @@ export function db() {
       .url({ protocol: /^postgres(ql)?$/ })
       .parse(process.env.DATABASE_URL);
     shared.relayStore = new Pool({
-      connectionString,
-      max: 16,
+      ...pgOptions(connectionString),
+      max: process.env.VERCEL ? 6 : 16,
+      idleTimeoutMillis: 3000,
       connectionTimeoutMillis: 5000,
       statement_timeout: 20000,
     });

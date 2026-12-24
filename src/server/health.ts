@@ -1,3 +1,4 @@
+import { pgOptions } from "./cloud";
 import { Pool } from "pg";
 import { z } from "zod";
 
@@ -7,8 +8,8 @@ const cache = globalThis as typeof globalThis & { relayPool?: Pool };
 async function ping(connectionString: string) {
   if (!cache.relayPool) {
     const pool = new Pool({
-      connectionString,
-      max: 4,
+      ...pgOptions(connectionString),
+      max: 1,
       connectionTimeoutMillis: 2500,
       query_timeout: 3000,
       statement_timeout: 2500,
