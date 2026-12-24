@@ -14,8 +14,16 @@ import {
   ChevronRight,
   ChevronDown,
   LogOut,
-  SlidersHorizontal,
+  RotateCcw,
+  Headphones,
+  Clock3,
+  UserRoundCheck,
+  ArrowUpRight,
+  LockKeyhole,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { Van } from "../desk/van";
 import { Insights } from "../desk/insights";
 import { Inbox } from "../desk/inbox";
 import { Overview, Table, num } from "../desk/overview";
@@ -83,6 +91,31 @@ export default function Desk() {
     [busy, spin] = useState(false),
     [menu, toggle] = useState(false);
   const version = useRef("");
+  const [visible, reveal] = useState(false),
+    [returnList, remember] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (e.key === "Escape") toggle(false);
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !(
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement
+        ) &&
+        searchRef.current
+      ) {
+        e.preventDefault();
+        searchRef.current.focus();
+      }
+    }
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
   const [tab, view] = useState(0),
     [query, search] = useState(""),
     [filters, filter] = useState<Filters>({}),
@@ -145,6 +178,7 @@ export default function Desk() {
     }
   }
   function navigate(n: number, f: Filters = {}, id = "") {
+    remember(false);
     view(n);
     search("");
     flip(0);
@@ -153,7 +187,13 @@ export default function Desk() {
     toggle(false);
   }
   function openRow(r: Case) {
-    navigate(1, {}, r.id);
+    if (tab === 2) {
+      remember(true);
+      view(1);
+      pick(r.id);
+      toggle(false);
+    } else navigate(1, {}, r.id);
+    window.scrollTo(0, 0);
   }
   const items = feed?.items ?? [];
   const byDate = items.filter((r) => !cutoff || Date.parse(r.at) >= cutoff);
@@ -176,7 +216,7 @@ export default function Desk() {
   };
   const pageCount = Math.max(1, Math.ceil(rows.length / 15)),
     current = Math.min(page, pageCount - 1);
-  const urgent = items.filter((r) => r.state === "ops").length;
+  const urgent = byDate.filter((r) => r.state === "ops").length;
   if (auth)
     return (
       <main className="sign">
@@ -190,16 +230,38 @@ export default function Desk() {
             );
           }}
         >
-          <Logo />
-          <h2>Operator sign in</h2>
-          <input
-            className="field"
-            name="password"
-            type="password"
-            placeholder="Desk password"
-            required
-          />
-          {error && <div className="warn">{error}</div>}
+          <div className="sign-art">
+            <Logo />
+            <Van />
+          </div>
+          <div>
+            <h2>Operator sign in</h2>
+            <p>Open your delivery recovery workspace.</p>
+          </div>
+          <label className="pass">
+            <LockKeyhole size={17} />
+            <input
+              className="field"
+              name="password"
+              autoComplete="current-password"
+              aria-label="Desk password"
+              type={visible ? "text" : "password"}
+              placeholder="Desk password"
+              required
+            />
+            <button
+              type="button"
+              aria-label={visible ? "Hide password" : "Show password"}
+              onClick={() => reveal(!visible)}
+            >
+              {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </label>
+          {error && (
+            <div role="alert" className="warn">
+              {error}
+            </div>
+          )}
           <button className="btn primary">Sign in</button>
         </form>
       </main>
@@ -209,11 +271,12 @@ export default function Desk() {
       <header className="top">
         <div className="wrap">
           <Logo />
-          <nav>
+          <nav aria-label="Workspace">
             {tabs.map(({ label, Icon }, i) => (
               <button
                 className={tab === i ? "current" : ""}
                 key={label}
+                aria-current={tab === i ? "page" : undefined}
                 onClick={() => navigate(i)}
               >
                 <Icon size={17} />
@@ -223,7 +286,11 @@ export default function Desk() {
             ))}
           </nav>
           <div className="tools">
-            <button className="connection" onClick={() => toggle(!menu)}>
+            <button
+              aria-expanded={menu}
+              className="connection"
+              onClick={() => toggle(!menu)}
+            >
               <i className={error ? "bad" : ""} />
               {error ? "Offline" : feed ? "Live" : "Connecting"}
             </button>
@@ -321,9 +388,13 @@ export default function Desk() {
             ) : (
               <button
                 className="btn"
-                onClick={() => navigate(1, { state: "ops" })}
+                onClick={() =>
+                  navigate(1, filters.state === "ops" ? {} : { state: "ops" })
+                }
               >
-                Needs attention
+                {filters.state === "ops"
+                  ? "All conversations"
+                  : "Needs attention"}
               </button>
             )}
           </div>
@@ -347,17 +418,47 @@ export default function Desk() {
         ) : tab === 3 ? (
           <Insights rows={rows} brands={brands} />
         ) : !tab ? (
-          <Overview
-            rows={byDate}
-            select={openRow}
-            go={(k, v) => navigate(2, k ? { [k]: v } : {})}
-          />
+          <>
+            <div className="shortcuts" aria-label="Conversation shortcuts">
+              {(
+                [
+                  { key: "ops", title: "Needs attention", Icon: Headphones },
+                  {
+                    key: "manual",
+                    title: "Human takeover",
+                    Icon: UserRoundCheck,
+                  },
+                  { key: "waiting", title: "Waiting for reply", Icon: Clock3 },
+                ] as const
+              ).map(({ key, title, Icon }) => (
+                <button
+                  className={key}
+                  key={key}
+                  onClick={() => navigate(1, { state: key })}
+                >
+                  <Icon size={17} />
+                  <span>{title}</span>
+                  <strong>
+                    {num(byDate.filter((r) => r.state === key).length)}
+                  </strong>
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
+            </div>
+            <Overview
+              rows={byDate}
+              select={openRow}
+              go={(k, v) => navigate(2, k ? { [k]: v } : {})}
+            />
+          </>
         ) : (
           <>
             <div className="filters">
               <label className="field search">
                 <Search size={17} />
                 <input
+                  type="search"
+                  ref={searchRef}
                   aria-label="Search shipments"
                   placeholder="Search AWB, brand or city"
                   value={query}
@@ -371,6 +472,7 @@ export default function Desk() {
               {(["state", "reason", "lang", "brand"] as const).map((k, i) => (
                 <select
                   key={k}
+                  title={options[k][filters[k] ?? ""]}
                   aria-label={k}
                   className="field"
                   value={filters[k] || ""}
@@ -407,9 +509,22 @@ export default function Desk() {
                   cut(0);
                 }}
               >
-                <SlidersHorizontal size={16} />
+                <RotateCcw size={16} />
               </button>
             </div>
+            {tab === 1 && returnList && (
+              <button
+                className="back-shipments link"
+                onClick={() => {
+                  pick("");
+                  view(2);
+                  remember(false);
+                }}
+              >
+                <ChevronLeft size={16} />
+                Back to filtered shipments
+              </button>
+            )}
             {tab === 2 ? (
               <section className="box">
                 <Table
@@ -442,7 +557,13 @@ export default function Desk() {
               <Inbox
                 rows={rows}
                 row={row}
-                select={(r) => pick(r?.id ?? "")}
+                select={(r) => {
+                  pick(r?.id ?? "");
+                  if (!r && returnList) {
+                    view(2);
+                    remember(false);
+                  }
+                }}
                 refresh={refresh}
               />
             )}

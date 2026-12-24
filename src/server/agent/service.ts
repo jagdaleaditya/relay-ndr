@@ -151,7 +151,12 @@ async function perform(
     ),
   );
 }
-export async function turn(id: string, raw?: string, last?: string) {
+export async function turn(
+  id: string,
+  raw?: string,
+  last?: string,
+  selectedLanguage?: Lang,
+) {
   const contact = (
     await db().query("SELECT contact FROM chats WHERE id=$1", [id])
   ).rows[0]?.contact;
@@ -232,6 +237,7 @@ export async function turn(id: string, raw?: string, last?: string) {
     if (row.state !== "waiting" && !stop(raw)) return messages("");
     const d = await decide(f, ctx, raw, t.serviceable, Date.now(), {
       policy: rules,
+      selectedLanguage,
       assist: async (text) => (await hosted(text, "intent")).intent,
     }).catch(() => ({
       context: ctx,

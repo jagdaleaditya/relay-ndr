@@ -30,6 +30,9 @@ export type Thread = {
   city: string;
   lang: string;
   pending: boolean;
+  actions?: string[];
+  languages?: string[];
+  review?: import("../server/tms/actions").Action;
   reason: string;
   messages: Message[];
   days: string[];
@@ -48,6 +51,14 @@ export function stamp(at: string) {
     month: "short",
   });
 }
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
 export async function request<T>(endpoint: string, data?: unknown): Promise<T> {
   const res = await fetch("/api/" + endpoint, {
     cache: "no-store",
@@ -57,6 +68,7 @@ export async function request<T>(endpoint: string, data?: unknown): Promise<T> {
     signal: AbortSignal.timeout(90000),
   });
   const body = await res.json();
-  if (!res.ok) throw Error(body.error || "Please retry.");
+  if (!res.ok)
+    throw new RequestError(body.error || "Please retry.", res.status);
   return body;
 }

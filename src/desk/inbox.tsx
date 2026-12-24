@@ -2,6 +2,8 @@ import { Brief } from "./insights";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  Copy,
+  Check,
   Clock3,
   ExternalLink,
   PackageOpen,
@@ -44,6 +46,7 @@ export function Conversation({
     [error, fail] = useState(""),
     [sending, send] = useState(""),
     [info, show] = useState(false);
+  const [copied, copy] = useState(false);
   const working = useRef(false),
     rev = useRef(0);
   useEffect(() => {
@@ -145,14 +148,36 @@ export function Conversation({
           <>
             <div className="controls">
               <Badge state={state} />
-              <a
-                className="link"
-                href={data.link}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Customer chat <ExternalLink size={14} />
-              </a>
+              <div className="chat-links">
+                <button
+                  className="copy-link"
+                  aria-label={copied ? "Copied" : "Copy private chat link"}
+                  title={copied ? "Copied" : "Copy private chat link"}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        new URL(data.link, location.href).href,
+                      );
+                      copy(true);
+                      setTimeout(() => copy(false), 2200);
+                    } catch {
+                      fail(
+                        "Open Customer chat and copy its address from your browser.",
+                      );
+                    }
+                  }}
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                </button>
+                <a
+                  className="link"
+                  href={data.link}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Customer chat <ExternalLink size={14} />
+                </a>
+              </div>
             </div>
             <Messages
               messages={c.messages}
@@ -318,8 +343,24 @@ export function Inbox({
         />
       ) : (
         <div className="empty">
-          <MessagesSquare />
-          Choose a shipment
+          <div className="queue-art">
+            <MessagesSquare size={32} />
+          </div>
+          <h2>
+            {rows.length
+              ? "Choose a conversation"
+              : "No matching conversations"}
+          </h2>
+          {rows.length ? (
+            <>
+              <p>View messages, check the timeline or take over a chat.</p>
+              <button className="btn primary" onClick={() => select(rows[0])}>
+                Open first shipment
+              </button>
+            </>
+          ) : (
+            <p>Try a different status or clear your filters.</p>
+          )}
         </div>
       )}
     </div>

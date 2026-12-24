@@ -8,6 +8,7 @@ export async function POST(req: Request) {
       .object({
         token: z.string().max(180),
         text: z.string().trim().min(1).max(1500).optional(),
+        language: z.enum(["en", "hi", "hinglish", "ta"]).optional(),
         last: z.string().regex(/^\d+$/).optional(),
       })
       .safeParse(await req.json().catch(() => null));
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
         { error: "The conversation changed. Check the latest reply." },
         409,
       );
-    if (!(await turn(id, text, last)))
+    if (!(await turn(id, text, last, data.data.language)))
       return json(
         { error: "Conversation changed. Refresh before sending." },
         409,

@@ -90,6 +90,7 @@ type Options = {
   policy?: Policy;
   assist?: (text: string) => Promise<string | undefined>;
   offline?: boolean;
+  selectedLanguage?: Lang;
 };
 export async function decide(
   f: Failure,
@@ -100,7 +101,7 @@ export async function decide(
   options: Options = {},
 ): Promise<Decision> {
   const rules = options.policy ?? defaults();
-  const l = language(raw, prior.lang);
+  const l = options.selectedLanguage ?? language(raw, prior.lang);
   const handoff: Decision = {
     context: { lang: l },
     outcome: "ops",
@@ -136,7 +137,7 @@ async function propose(
   rules: Policy,
 ): Promise<Decision> {
   const text = raw.trim(),
-    l = language(text, prior.lang);
+    l = options.selectedLanguage ?? language(text, prior.lang);
   const c = { ...prior, lang: l };
   delete c.pending;
   const reply = (outcome: string, message: string): Decision => ({
@@ -171,7 +172,7 @@ async function propose(
       text,
     )
   )
-    return { ...reply("ops", say(l, "ops")), closed: true };
+    return { ...reply("ops", say(l, "handoff")), closed: true };
   if (
     prior.pending &&
     /^(?:yes|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|go ahead|haan?|ji|sahi hai|हाँ|हां|जी|ஆம்|சரி)(?:[ ,]+(?:please|correct|confirm|do it|ji|sahi hai|सही है|சரி))?[.!। ]*$/i.test(
@@ -235,7 +236,7 @@ async function propose(
       1 &&
     (pay || refusal)
   )
-    return { ...reply("ops", say(l, "ops")), closed: true };
+    return { ...reply("ops", say(l, "handoff")), closed: true };
   let intent = options.offline ? classify(text) : await interpret(text);
   if (
     intent === "unknown" &&
@@ -250,7 +251,7 @@ async function propose(
   ) {
     intent = (await options.assist?.(text)) ?? intent;
     if (intent === "multiple")
-      return { ...reply("ops", say(l, "ops")), closed: true };
+      return { ...reply("ops", say(l, "handoff")), closed: true };
   }
 
   if (

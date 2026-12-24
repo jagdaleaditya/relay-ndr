@@ -1,3 +1,4 @@
+import { policy } from "./agent/policy";
 import { timingSafeEqual } from "node:crypto";
 import { db, fingerprint, open } from "./store";
 import { allowed, istDay } from "./tms/actions";
@@ -27,13 +28,14 @@ export function invite(id: string) {
 export async function thread(id: string): Promise<Thread | null> {
   const row = (
     await db().query(
-      "SELECT c.state,c.context,f.payload FROM chats c JOIN failures f USING(tenant,ndr) WHERE c.id=$1 AND c.tenant=$2",
+      "SELECT c.tenant,c.state,c.context,f.payload FROM chats c JOIN failures f USING(tenant,ndr) WHERE c.id=$1 AND c.tenant=$2",
       [id, tenant()],
     )
   ).rows[0];
   if (!row) return null;
   const f = open<Failure>(row.payload),
     ctx = open<Context>(row.context);
+  const rules = await policy(row.tenant, f.brand);
   const msgs = await db().query(
     "SELECT seq,at,sender,body FROM messages WHERE chat=$1 ORDER BY seq",
     [id],
@@ -46,6 +48,9 @@ export async function thread(id: string): Promise<Thread | null> {
     reason: f.reason_code,
     lang: ctx.lang,
     pending: !!ctx.pending,
+    review: row.state === "waiting" ? ctx.pending : undefined,
+    actions: rules.actions,
+    languages: rules.languages,
     days: [0, 1, 2, 3].map((i) => istDay(i)).filter((d) => allowed(d)),
     messages: msgs.rows.map((m) => ({
       seq: m.seq,

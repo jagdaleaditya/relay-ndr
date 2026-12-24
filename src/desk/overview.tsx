@@ -38,7 +38,7 @@ export function Table({
   select: (x: Case) => void;
 }) {
   return rows.length ? (
-    <div className="scroll">
+    <div className="scroll shiplist">
       <table>
         <thead>
           <tr>
@@ -132,7 +132,7 @@ export function Overview({
       label: "Contacted",
       value: num(m.contacted),
       Icon: MessageCircle,
-      info: "Chats opened",
+      info: "Shipments with a sent message",
       tint: "green",
     },
     {
@@ -229,6 +229,8 @@ export function Overview({
                     <circle
                       key={key}
                       onClick={() => go("lang", key)}
+                      onFocus={() => focus(key)}
+                      onBlur={() => focus("")}
                       onMouseEnter={() => focus(key)}
                       onMouseLeave={() => focus("")}
                       cx="60"
@@ -260,6 +262,8 @@ export function Overview({
                 <button
                   key={key}
                   onClick={() => go("lang", key)}
+                  onFocus={() => focus(key)}
+                  onBlur={() => focus("")}
                   onMouseEnter={() => focus(key)}
                   onMouseLeave={() => focus("")}
                 >

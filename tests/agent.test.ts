@@ -75,3 +75,28 @@ it("rejects known cross-city updates even with a serviceable PIN", async () => {
     pincode: "110001",
   });
 });
+it("keeps the selected customer language on neutral and English form inputs", async () => {
+  const d = await decide(
+    f,
+    { lang: "en" },
+    "2026-12-22 evening",
+    async () => true,
+    now,
+    { selectedLanguage: "ta" },
+  );
+  expect(d.context.lang).toBe("ta");
+  expect(d.text).toContain("மாலை");
+  expect(d.execute).toBeUndefined();
+  const reset = await decide(f, d.context, "இல்லை", async () => true, now, {
+    selectedLanguage: "ta",
+  });
+  expect(reset.context.pending).toBeUndefined();
+  expect(reset.execute).toBeUndefined();
+});
+it("hands off a quick action without authorizing shipment changes", async () => {
+  for (const text of ["Talk to team", "Team se baat", "टीम से बात", "உதவி"]) {
+    const d = await send(text);
+    expect(d.outcome).toBe("ops");
+    expect(d.execute).toBeUndefined();
+  }
+});

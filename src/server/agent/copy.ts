@@ -97,6 +97,12 @@ const lines = {
     "चैट बंद कर रहा हूँ। मदद के लिए डिलीवरी टीम से संपर्क करें।",
     "உரையாடலை முடிக்கிறேன். உதவிக்கு விநியோகக் குழுவை அணுகவும்.",
   ],
+  handoff: [
+    "I’ve passed this to the delivery team. You can leave a message here.",
+    "Delivery team ko bata diya hai. Aap yahan message chhod sakte hain.",
+    "डिलीवरी टीम को बता दिया है। आप यहाँ संदेश छोड़ सकते हैं।",
+    "விநியோகக் குழுவுக்குத் தெரிவித்துள்ளேன். இங்கே செய்தி அனுப்பலாம்.",
+  ],
   ops: [
     "I can’t verify this change. Our team will review it.",
     "Change confirm nahi hua. Team check karegi.",
