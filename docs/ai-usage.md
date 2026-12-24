@@ -13,3 +13,7 @@ Codex generated the sandbox adapter, persistence, rule engine, local classifier 
 ## Modules 4 and 5
 
 Codex helped implement the React interfaces, signed chat links, operator handoff, API routes and browser tests. A live test showed that a serviceable PIN may belong to another city. A prefix check now rejects known mismatches across the ten pilot cities. The TMS still checks serviceability. This lookup cannot validate every Indian address.
+
+## Module 6
+
+Codex assisted with provider adapters, brand controls, analytics, replay and tests. The 300 labelled samples are development fixtures. In eight separate probes the local baseline asked for clarification on three indirect reschedule requests. Compare those cases under your own configured accounts. Record model, date and observed errors before claiming any improvement. A missing or invalid model response cannot authorize a write.

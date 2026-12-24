@@ -2,6 +2,7 @@
 import "./globals.css";
 import { useEffect, useState, useRef } from "react";
 import {
+  ChartNoAxesCombined,
   LayoutDashboard,
   MessagesSquare,
   Package,
@@ -15,6 +16,7 @@ import {
   LogOut,
   SlidersHorizontal,
 } from "lucide-react";
+import { Insights } from "../desk/insights";
 import { Inbox } from "../desk/inbox";
 import { Overview, Table, num } from "../desk/overview";
 import {
@@ -30,6 +32,7 @@ const tabs = [
   { label: "Overview", Icon: LayoutDashboard },
   { label: "Inbox", Icon: MessagesSquare },
   { label: "Shipments", Icon: Package },
+  { label: "Insights", Icon: ChartNoAxesCombined },
 ];
 function Logo() {
   return (
@@ -270,7 +273,14 @@ export default function Desk() {
         <div className="heading">
           <div>
             <h1>
-              {["Recovery overview", "Conversation inbox", "Shipments"][tab]}
+              {
+                [
+                  "Recovery overview",
+                  "Conversation inbox",
+                  "Shipments",
+                  "Recovery insights",
+                ][tab]
+              }
             </h1>
             <p>
               {tab === 0
@@ -334,6 +344,8 @@ export default function Desk() {
           <div className="box empty">
             No shipments yet. Run npm run tms:sync to import your sandbox.
           </div>
+        ) : tab === 3 ? (
+          <Insights rows={rows} brands={brands} />
         ) : !tab ? (
           <Overview
             rows={byDate}

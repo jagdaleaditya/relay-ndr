@@ -1,3 +1,5 @@
+import { hosted } from "./hosted";
+import { policy, silence } from "./policy";
 import { db, transaction, locked, open, seal, fingerprint } from "../store";
 import { client, type Client, type Failure } from "../tms/client";
 import { lookup } from "../tms/feed";
@@ -39,10 +41,13 @@ async function log(
     ]);
 }
 export async function start(t: Client, f: Failure) {
+  const rules = await policy(t.id, f.brand);
+
   const contact = fingerprint(t.id + ":" + f.customer.phone);
   const pref = f.customer.preferred_language;
   const lang: Lang =
     pref === "hi" || pref === "ta" || pref === "hinglish" ? pref : "en";
+  const unsupported = !rules.languages.includes(lang);
   return locked(contact, () =>
     transaction(async (c) => {
       const blocked = await c.query(
@@ -56,9 +61,9 @@ export async function start(t: Client, f: Failure) {
           t.id,
           f.ndr_id,
           contact,
-          muted ? "opt_out" : "waiting",
+          muted ? "opt_out" : unsupported ? "ops" : "waiting",
           seal({ lang }),
-          delay(),
+          rules.minutes,
         ],
       );
       let row = r.rows[0];
@@ -82,8 +87,13 @@ export async function start(t: Client, f: Failure) {
           ),
         };
       }
-      const text = muted ? "" : greeting(f, lang);
-      await log(c, row, muted ? "suppressed" : "contacted", text);
+      const text = muted || unsupported ? "" : greeting(f, lang, rules);
+      await log(
+        c,
+        row,
+        muted ? "suppressed" : unsupported ? "ops" : "contacted",
+        text,
+      );
       return { conversation_id: row.id, ...messages(text) };
     }),
   );
@@ -105,7 +115,7 @@ async function change(
 ) {
   await c.query(
     "UPDATE chats SET state=$2,context=$3,updated=now(),reminded=reminded OR $4,due=CASE WHEN $2::text='waiting' THEN now()+$5*interval '1 minute' WHEN $2='executing' THEN now()+interval '1 minute' END WHERE id=$1",
-    [row.id, state, seal(ctx), reminder, delay()],
+    [row.id, state, seal(ctx), reminder, ctx.minutes ?? delay()],
   );
   await log(c, row, event, text);
   return messages(text);
@@ -178,11 +188,22 @@ export async function turn(id: string, raw?: string, last?: string) {
       ).rowCount
     )
       return messages("");
+    const rules = await policy(row.tenant, f.brand);
+    ctx.minutes = rules.minutes;
     if (raw === undefined) {
       if (row.state !== "waiting" || !row.due || row.due.getTime() > Date.now())
         return messages("");
+      if (
+        !rules.languages.includes(ctx.lang) ||
+        (ctx.pending &&
+          ctx.pending.kind !== "opt-out" &&
+          !rules.actions.includes(ctx.pending.kind))
+      )
+        return transaction((c) =>
+          change(c, row, "ops", { lang: ctx.lang }, "ops", ""),
+        );
       return transaction((c) =>
-        row.reminded
+        silence(row.reminded) === "no_reply"
           ? change(c, row, "ops", ctx, "no_reply", "")
           : change(
               c,
@@ -196,7 +217,7 @@ export async function turn(id: string, raw?: string, last?: string) {
                   ? details(ctx.pending, ctx.lang) +
                     " " +
                     say(ctx.lang, "confirm")
-                  : greeting(f, ctx.lang)),
+                  : greeting(f, ctx.lang, rules)),
               true,
             ),
       );
@@ -209,7 +230,10 @@ export async function turn(id: string, raw?: string, last?: string) {
       });
     }
     if (row.state !== "waiting" && !stop(raw)) return messages("");
-    const d = await decide(f, ctx, raw, t.serviceable).catch(() => ({
+    const d = await decide(f, ctx, raw, t.serviceable, Date.now(), {
+      policy: rules,
+      assist: async (text) => (await hosted(text, "intent")).intent,
+    }).catch(() => ({
       context: ctx,
       outcome: "ops",
       text: say(ctx.lang, "ops"),

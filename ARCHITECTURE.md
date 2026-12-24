@@ -38,3 +38,11 @@ A single application and worker simplify ownership and transactions. Free hostin
 ## Customer and operator channels
 
 Customer URLs carry a signed chat capability in the fragment. The API checks expiry and tenant, then compares the last seen message number inside the contact lock. The same lock serializes automated decisions, desk messages, reminders and handoffs. STOP takes precedence over manual ownership. A release clears pending proposals. The operator session is an HTTP-only cookie. The application polls PostgreSQL through uncached routes, using a feed revision to skip unchanged lists. The desk exposes metadata and selected conversations only for the configured tenant.
+
+## Decision boundaries
+
+The agent reads brand_rules by tenant and brand on each new conversation and customer turn. It checks language, confirmation and proposed action against current policy. STOP bypasses brand restrictions. In-flight writes still reconcile against their original operation to avoid duplicates.
+
+For unresolved intents and on-demand operator summaries the server can project up to 32 logistics words to Workers AI and fall back to Groq. A strict intent enum is the only accepted model output. The model has no tools or database access. Operator notes combine that intent with local message counts and conversation state. Both providers use one installation-wide ai_calls ledger. A short PostgreSQL advisory transaction serializes quota reservations per provider and releases the lock before HTTP. Failed attempts consume reservations.
+
+The desk uses the existing signed session for POST requests to /api/desk?insights. Replay runs in process with a fixed clock and simulated PIN availability. Keep data/sample_conversations.jsonl outside Git and mount it privately at runtime. A deployment must retain the web runtime, database, poller and agent worker.

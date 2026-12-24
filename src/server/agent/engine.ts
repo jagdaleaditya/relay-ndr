@@ -1,10 +1,12 @@
 import { matchesPilotCity } from "./city";
 import { say, language, type Lang } from "./copy";
-import { interpret } from "./model";
+import { classify, interpret } from "./model";
 import { allowed, istDay, type Action } from "../tms/actions";
 import type { Failure } from "../tms/client";
 export type Context = {
   lang: Lang;
+  misses?: number;
+  minutes?: number;
   pending?: Action;
   day?: string;
   slot?: "morning" | "afternoon" | "evening";
@@ -13,7 +15,20 @@ export type Context = {
   pin?: string;
   collect?: boolean;
 };
-export function greeting(f: Failure, l: Lang) {
+import { defaults, type Policy } from "./policy";
+export function greeting(f: Failure, l: Lang, policy = defaults()) {
+  const intro =
+    policy.tone === "warm"
+      ? { en: "Hi! ", hi: "नमस्ते! ", hinglish: "Hi! ", ta: "வணக்கம்! " }[l]
+      : policy.tone === "formal"
+        ? {
+            en: "Dear customer, ",
+            hi: "प्रिय ग्राहक, ",
+            hinglish: "Namaste, ",
+            ta: "அன்புள்ள வாடிக்கையாளரே, ",
+          }[l]
+        : "";
+
   const key = (
     {
       CUSTOMER_NOT_REACHABLE: "missed",
@@ -23,7 +38,25 @@ export function greeting(f: Failure, l: Lang) {
       COD_NOT_READY: "cash",
     } as const
   )[f.reason_code];
-  return "Dellivery · " + f.brand + " — " + say(l, key);
+  const action =
+    key === "address" ? "address" : key === "refused" ? "rto" : "reattempt";
+  const restricted =
+    !policy.actions.includes(action) ||
+    (key === "cash" && !policy.actions.includes("payment-mode"));
+  return (
+    intro +
+    "Dellivery · " +
+    f.brand +
+    " — " +
+    (restricted
+      ? {
+          en: "How can we help with this delivery?",
+          hi: "डिलीवरी में हम कैसे मदद करें?",
+          ta: "விநியோகத்திற்கு எப்படி உதவலாம்?",
+          hinglish: "Delivery mein kaise madad karein?",
+        }[l]
+      : say(l, key))
+  );
 }
 export function stop(text: string) {
   return /^(?:please\s+)?stop(?:$|[.! ,]*(?:please|now|all|messag|text|contact|sending|calling|bhejna|sms|notifications)|[.! ]*$)|\b(?:unsubscribe|opt[ -]?out|do not contact|don['’]?t message|no more messages|message[s]? (?:mat bhej|band karo))|संदेश बंद|मैसेज मत|செய்தி அனுப்ப வேண்டாம்/i.test(
@@ -53,12 +86,54 @@ export type Decision = {
   execute?: Action;
   closed?: boolean;
 };
+type Options = {
+  policy?: Policy;
+  assist?: (text: string) => Promise<string | undefined>;
+  offline?: boolean;
+};
 export async function decide(
   f: Failure,
   prior: Context,
   raw: string,
   check: (pin: string) => Promise<boolean>,
   now = Date.now(),
+  options: Options = {},
+): Promise<Decision> {
+  const rules = options.policy ?? defaults();
+  const l = language(raw, prior.lang);
+  const handoff: Decision = {
+    context: { lang: l },
+    outcome: "ops",
+    closed: true,
+    text: say(l, "ops"),
+  };
+  if (!stop(raw) && !rules.languages.includes(l)) return handoff;
+  const result = await propose(f, prior, raw, check, now, options, rules);
+  const action =
+    result.execute?.kind ??
+    result.context.pending?.kind ??
+    (result.outcome === "slot"
+      ? "reattempt"
+      : ["address", "invalid_pin"].includes(result.outcome)
+        ? "address"
+        : undefined);
+  if (action && action !== "opt-out" && !rules.actions.includes(action))
+    return handoff;
+  const misses = ["redirect", "clarify"].includes(result.outcome)
+    ? (prior.misses ?? 0) + 1
+    : 0;
+  if (misses >= rules.misses) return handoff;
+  result.context = { ...result.context, misses, minutes: rules.minutes };
+  return result;
+}
+async function propose(
+  f: Failure,
+  prior: Context,
+  raw: string,
+  check: (pin: string) => Promise<boolean>,
+  now: number,
+  options: Options,
+  rules: Policy,
 ): Promise<Decision> {
   const text = raw.trim(),
     l = language(text, prior.lang);
@@ -109,19 +184,23 @@ export async function decide(
     return { ...reply(a.kind, ""), execute: a, closed: true };
   }
   if (/^(no|nope|nahin?|नहीं|இல்லை)[.! ]*$/i.test(text))
-    return { context: { lang: l }, outcome: "reset", text: greeting(f, l) };
+    return {
+      context: { lang: l },
+      outcome: "reset",
+      text: greeting(f, l, rules),
+    };
   if (
     /\b(cricket|match|score|weather|movie|recommend|joke|football|batao)\b|मैच|मौसम|மேட்ச்|வானிலை/i.test(
       text,
     )
   )
-    return reply("redirect", say(l, "redirect") + " " + greeting(f, l));
+    return reply("redirect", say(l, "redirect") + " " + greeting(f, l, rules));
   if (
     /don['’]?t (?:cancel|return)|do not (?:cancel|return)|cancel mat|no online|not online|don['’]?t want to pay/i.test(
       text,
     )
   )
-    return reply("clarify", say(l, "redirect") + " " + greeting(f, l));
+    return reply("clarify", say(l, "redirect") + " " + greeting(f, l, rules));
   const form = text.match(
     /^(.{1,180}), landmark (.{1,100}), PIN ([1-9]\d{5})$/,
   );
@@ -143,7 +222,37 @@ export async function decide(
       pincode,
     });
   }
-  const intent = await interpret(text);
+  const pay =
+    /\b(upi|prepaid|online|pay now|payment link)\b|ऑनलाइन|ஆன்லைனில்/i.test(text);
+  const dateHint =
+    /tomorrow|today|morning|evening|afternoon|reschedule|\b(kal|parso|aaj|shaam|subah)\b|कल|परसों|நாளை|காலை|மாலை|\d{4}-\d{2}-\d{2}/i.test(
+      text,
+    );
+  const refusal = /cancel|return|wapas|रद्द|வேண்டாம்|ரத்து/i.test(text);
+  const addressHint = /address|landmark|pincode|\bpin\b|पता|முகவரி/i.test(text);
+  if (
+    Number(pay) + Number(dateHint) + Number(refusal) + Number(addressHint) >
+      1 &&
+    (pay || refusal)
+  )
+    return { ...reply("ops", say(l, "ops")), closed: true };
+  let intent = options.offline ? classify(text) : await interpret(text);
+  if (
+    intent === "unknown" &&
+    !pay &&
+    !dateHint &&
+    !refusal &&
+    !addressHint &&
+    !c.collect &&
+    !/[\d@]|https?:|near|street|road|flat|house|building|landmark|name|phone|mobile|नंबर|எண்/iu.test(
+      text,
+    )
+  ) {
+    intent = (await options.assist?.(text)) ?? intent;
+    if (intent === "multiple")
+      return { ...reply("ops", say(l, "ops")), closed: true };
+  }
+
   if (
     /never ordered|did(?:n['’]?t| not) order|don['’]?t want|cancel|return (it|this|my|to)|^return$|^rto$|wapas|nahi chahiye|नहीं चाहिए|रद्द|वापस|ரத்து|வேண்டாம்|திருப்பி/i.test(
       text,
@@ -240,5 +349,5 @@ export async function decide(
       city: f.address.city,
     });
   }
-  return reply("redirect", say(l, "redirect") + " " + greeting(f, l));
+  return reply("redirect", say(l, "redirect") + " " + greeting(f, l, rules));
 }

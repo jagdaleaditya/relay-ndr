@@ -1,3 +1,4 @@
+import { Brief } from "./insights";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -243,6 +244,7 @@ export function Conversation({
               </div>
             ))}
           </dl>
+          {c && <Brief key={row.id + row.updated} id={row.id} />}
           <div className="reason">
             <b>{reasons[row.reason]}</b>
             <p>{data?.remark}</p>

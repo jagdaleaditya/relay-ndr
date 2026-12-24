@@ -1,0 +1,240 @@
+.ins,
+.ins-stack,
+.ins-grid {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.ins-grid {
+  grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+}
+.ins article {
+  padding: 24px;
+}
+.ins h2 {
+  font-size: 18px;
+}
+.ins p,
+.brief p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.switches,
+.ins-row,
+.ins label,
+.target,
+.switches button,
+.impact div,
+.usage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.switches {
+  background: #e7efef;
+  border-radius: 12px;
+  padding: 4px;
+  width: fit-content;
+  gap: 2px;
+}
+.switches button {
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #4c6765;
+  border-radius: 9px;
+}
+.switches [aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 2px 5px #183b3712;
+}
+.ins-row,
+.usage,
+.target,
+.impact label,
+.impact div {
+  justify-content: space-between;
+}
+.ins p + .ins-row,
+.ins fieldset,
+.ins form .ins-row,
+.ins .labtable,
+.target,
+.usage,
+.ins form label,
+.ins .breakdown {
+  margin-top: 18px;
+}
+.funnel > div {
+  display: grid;
+  grid-template-columns: 1fr auto 62px;
+  align-items: center;
+  gap: 5px;
+  margin: 15px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.funnel small {
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ins progress {
+  width: 100%;
+  height: 7px;
+  background: #e8f0ef;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  accent-color: var(--green);
+}
+.funnel progress {
+  grid-column: 1/-1;
+}
+.ins progress::-webkit-progress-bar {
+  background: #e8f0ef;
+}
+.ins progress::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 6px;
+}
+.ins .funnel > div:last-of-type progress::-webkit-progress-value {
+  background: #f18249;
+}
+.ins .impact {
+  background:
+    radial-gradient(circle at 95% -10%, #21635a, transparent 48%), #103d3c;
+  color: white;
+}
+.impact strong,
+.target strong,
+.ins .score strong {
+  display: block;
+  font-size: 29px;
+  letter-spacing: -1px;
+  margin-top: 15px;
+  color: #b1f7d9;
+}
+.impact p {
+  color: #c3dedd;
+}
+.impact label {
+  margin: 22px 0 10px;
+  border-top: 1px solid #ffffff2b;
+  padding-top: 17px;
+}
+.impact input {
+  width: 127px;
+  color: var(--ink);
+}
+.impact b {
+  font-size: 20px;
+}
+.target strong,
+.ins .score strong {
+  color: var(--green);
+  margin: 0;
+}
+.ins .usage p {
+  width: 100%;
+  margin: 0;
+}
+.breakdown,
+.labtable {
+  max-height: 395px;
+  overflow: auto;
+}
+.breakdown > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(95px, 1.4fr) 1fr 44px 78px 65px;
+  gap: 10px;
+  text-align: right;
+  padding: 10px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #edf3f3;
+}
+.breakdown b:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.breakdown b:last-child {
+  color: var(--green);
+}
+.ins .score {
+  background: #ecf8f3;
+  margin: 22px 0;
+  padding: 16px;
+  border-radius: 12px;
+}
+.ins fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.ins fieldset .ins-grid > div {
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 20px;
+}
+.ins input {
+  accent-color: var(--green);
+}
+.ins form .field {
+  width: 100%;
+}
+.ins form .ins-row label {
+  flex: 1 1 180px;
+  font-weight: 650;
+}
+.brief {
+  margin-top: 14px;
+}
+@media (max-width: 960px) {
+  nav {
+    gap: 14px;
+    margin-left: 20px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  .ins-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  nav {
+    margin: 0;
+    gap: 0;
+  }
+  nav svg,
+  nav em,
+  .switches svg,
+  .breakdown progress {
+    display: none;
+  }
+  .ins article {
+    padding: 16px;
+  }
+  .switches button {
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+  .breakdown > div {
+    grid-template-columns: 1fr 36px 65px 52px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .target strong {
+    font-size: 21px;
+  }
+  .switches {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

@@ -1,3 +1,4 @@
+import { insights } from "../../../server/insights";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -32,10 +33,12 @@ async function desk(req: NextRequest) {
         req.headers.get("sec-fetch-site") === "cross-site")
     )
       return error("Invalid request", 403);
-    const body = post
-      ? input.safeParse(await req.json().catch(() => null)).data
-      : null;
-    if (post && !body) return error("Invalid request");
+    const feature = post && req.nextUrl.searchParams.has("insights");
+    const body =
+      post && !feature
+        ? input.safeParse(await req.json().catch(() => null)).data
+        : null;
+    if (post && !feature && !body) return error("Invalid request");
     if (body?.action === "logout") {
       cookie.delete("relay_session");
       return json({ ok: true });
@@ -71,6 +74,7 @@ async function desk(req: NextRequest) {
       );
     }
     if (!who) return error("Sign in", 401);
+    if (feature) return await insights(await req.json().catch(() => null));
     if (body?.action === "login") return json({ ok: true });
     const id = body?.id ?? req.nextUrl.searchParams.get("id");
     if (!id && !post)

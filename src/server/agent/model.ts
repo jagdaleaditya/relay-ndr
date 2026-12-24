@@ -71,7 +71,7 @@ export function classify(text: string) {
 
 // Optional on-device Qwen. Only allowlisted logistics vocabulary goes to the local runtime.
 const vocabulary = new Set(
-  "change address street location house gate building delivery resend send bring deliver receive later early new slot today tomorrow morning evening afternoon home cash money online pay link payment card digital upi prepaid want cancel return parcel order try again reschedule retry can please do not no never yes kal parso aaj shaam ghar pata galat wapas chahiye nahi bhej do paise paisa dena lena ऑनलाइन भुगतान पता बदलना डिलीवरी वापस पैसा कल நாளை முகவரி பணம் ஆன்லைனில் விநியோகம்".split(
+  "unavailable instead move shift another postpone drop later different time away out not after lunch send again need digital cashless refuse refused reject back sender ordered did mistake update modify correct wrong route deliver doorstep bhejo bhejna phir dobara baad dopahar subah nahi kar dunga aur nahi bhejna mujhe abhi nahi chahiye नहीं चाहिए भेजें दोबारा शाम सुबह बदलें रद्द दोपहर परसों फिर மீண்டும் அனுப்பவும் மாலை காலை வேண்டும் வேண்டாம் மாற்றம் ரத்து செலுத்த change address street location house gate building delivery resend send bring deliver receive later early new slot today tomorrow morning evening afternoon home cash money online pay link payment card digital upi prepaid want cancel return parcel order try again reschedule retry can please do not no never yes kal parso aaj shaam ghar pata galat wapas chahiye nahi bhej do paise paisa dena lena ऑनलाइन भुगतान पता बदलना डिलीवरी वापस पैसा कल நாளை முகவரி பணம் ஆன்லைனில் விநியோகம்".split(
     " ",
   ),
 );

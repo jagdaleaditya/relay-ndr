@@ -38,3 +38,7 @@ Use `docker compose down` to stop local PostgreSQL and retain its named volume. 
 - [AI usage](docs/ai-usage.md)
 
 Local development needs no login. Set OPS_PASSWORD for a production build at runtime. Run `npm run format` to format changes. CI runs formatting, lint, strict type checking, tests, a production build and a database smoke test.
+
+## Insights and AI
+
+Run `npm run db:migrate` before restarting the web app and workers. See [Module 6](docs/module-6.md) for the optional free-account providers, private evaluation data, policy controls and metrics. Local operation requires no hosted AI.

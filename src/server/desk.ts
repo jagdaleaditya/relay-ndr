@@ -1,3 +1,4 @@
+import { policy } from "./agent/policy";
 import { db, transaction, open, locked, seal } from "./store";
 import { tenant, thread, invite } from "./thread";
 import { client, type Failure } from "./tms/client";
@@ -17,7 +18,7 @@ export async function overview(version: string | null) {
   );
   if (version === revision) return { revision };
   const result = await db().query(
-    `SELECT f.ndr as id,f.awb,f.reason,f.attempted as at,f.payload,c.state,c.context,c.created,
+    `SELECT f.ndr as id,f.awb,f.reason,f.attempted as at,f.payload,c.state,c.context,(SELECT min(at) FROM messages WHERE chat=c.id AND sender IN ('agent','operator')) AS created,
  coalesce(c.updated,f.attempted) as updated,(SELECT kind FROM operations WHERE tenant=f.tenant AND ndr=f.ndr AND state='verified' AND kind<>'opt-out' ORDER BY updated DESC LIMIT 1) as action
  FROM failures f LEFT JOIN chats c USING(tenant,ndr) WHERE f.tenant=$1 ORDER BY updated DESC,f.ndr`,
     [id],
@@ -133,7 +134,8 @@ export async function command(
             [
               row.id,
               seal(context),
-              Math.max(1, Number(process.env.REMINDER_MINUTES) || 30),
+              (await policy(tenant(), open<Failure>(row.payload).brand))
+                .minutes,
             ],
           );
         } else return false;

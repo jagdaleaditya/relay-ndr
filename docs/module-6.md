@@ -1,0 +1,20 @@
+# Insights and multilingual intent assistance
+
+Run the existing Module 5 setup, apply migration 004 with `npm run db:migrate` and restart the web, agent and polling processes. No additional npm dependencies are required.
+
+## Free-account setup
+
+Keep hosted inference disabled to guarantee zero provider spend. Only enable it on free accounts without paid billing. Check [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and [Groq limits](https://console.groq.com/docs/rate-limits). Quotas and model access can change. Relay cannot read billing settings or other applications' usage.
+
+Copy the Module 6 block from .env.example into your private .env once. Set AI_ENABLED=true and AI_ALLOW_PAID=false. Set CLOUDFLARE_ACCOUNT_ID to the 32-character account ID, CLOUDFLARE_API_TOKEN to a Workers AI token restricted to that account, and GROQ_API_KEY to a Groq key. Leave either provider's credentials blank to omit it. Never prefix them with NEXT_PUBLIC or paste real values into Git, screenshots, chat or logs.
+
+Run `npm run ai:check` after migration. Expect one line ending in `ok retry` per configured provider. It sends one synthetic request per available provider. A missing line means that provider was skipped. HTTP 401 or 403 means check account and token permissions, 404 means check model availability, 429 means wait for quota. A limit result means the local cap was reached. Storage means check PostgreSQL and migration 004. Disable hosted calls and restart processes if uncertain.
+
+[Gemma](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) runs first and [Qwen](https://console.groq.com/docs/model/qwen/qwen3.8-27b) handles transport or schema failures. Each attempt has a five-second deadline. A valid unknown label triggers local clarification. Calls are limited across the database to six per provider per rolling minute and 200 Cloudflare or 60 Groq per rolling day. These are application limits, independent of provider quotas. Requests carry filtered vocabulary only. Providers can still see request metadata. Keep USE_OLLAMA=false for reproducible comparisons.
+
+## Demo and interpretation
+
+- Open Insights → Performance. Select attempt day, brand, language or failure reason. The period filter uses attempt time. The service target counts first outbound messages within 30 minutes across all attempts. Resolution time starts at first outreach. The spend field is a temporary scenario input. Divide total spend for the period by verified non-return resolutions. Estimated freight savings assume every such resolution prevents an RTO. Final delivery and actual savings require a downstream delivery feed.
+- Put the original sample_conversations.jsonl under ignored data/ on the server. Run `npm run benchmark` or Insights → Evaluation lab → Run pilot. No credentials, hosted calls or real writes are used by the benchmark. The 279 interactive cases check outcomes, required PIN rejection, address and slot fields where applicable. The other 21 simulate reminder then handoff. Run `npm run test:agent` for database-backed concurrent reminder verification. This is a development benchmark with a fixed Monday and simulated serviceability. Hidden-case performance is unknown.
+- Compare AI runs eight separate examples. Read Source to see which actually used a provider. Filter by language or failure and export the visible rows. In Inbox select a shipment with customer messages and choose Summarize chat in the details pane. The summary is an advisory intent label with local context. Review the messages before acting.
+- In Brand rules save a tone, languages, allowed actions, reminder interval and unclear-turn threshold. Reopen the tab to check persistence. New reminders use the saved interval, including the wait after the one reminder. Current deadlines stay unchanged. Unsupported requests and conflicting payment plus reschedule requests go to operations. STOP always wins. Operator settings are shared by everyone with desk access.
