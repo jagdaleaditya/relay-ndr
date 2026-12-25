@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import "./globals.css";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -263,6 +264,17 @@ export default function Desk() {
             </div>
           )}
           <button className="btn primary">Sign in</button>
+          <Link
+            href="/demo"
+            prefetch={false}
+            style={{
+              color: "var(--green)",
+              textAlign: "center",
+              fontWeight: 700,
+            }}
+          >
+            Explore the demo without signing in →
+          </Link>
         </form>
       </main>
     );

@@ -1,0 +1,97 @@
+.reviewGrid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.reviewGrid .box {
+  padding: 24px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.reviewGrid h3,
+.reviewGrid strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  margin: 0;
+}
+.reviewGrid hr {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  margin: 0;
+}
+.reviewGrid p {
+  line-height: 1.7;
+  margin: 0;
+}
+.reviewLanguages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reviewLanguages button,
+.review .heading .btn {
+  border: 1px solid var(--edge);
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  background: white;
+}
+.reviewLanguages button[aria-pressed="true"],
+.reviewLanguages button:hover,
+.review .heading .btn:hover {
+  background: var(--green);
+  color: white;
+}
+.reviewChat {
+  display: grid;
+  gap: 14px;
+  border-radius: 16px;
+  background: #edf6f2;
+  padding: 20px;
+  line-height: 1.7;
+  font-size: 16px;
+}
+.reviewChat div {
+  justify-self: start;
+  max-width: 90%;
+  background: white;
+  padding: 12px 16px;
+  border-radius: 3px 16px 16px;
+}
+.reviewChat div:nth-child(even) {
+  justify-self: end;
+  background: #006d60;
+  color: white;
+  border-radius: 16px 3px 16px 16px;
+}
+@media (max-width: 800px) {
+  .reviewGrid {
+    grid-template-columns: 100%;
+  }
+  .reviewGrid .box,
+  .reviewChat {
+    padding: 14px;
+  }
+  .review .heading {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .reviewLanguages button {
+    padding: 10px;
+  }
+}
+.top.reviewHeader .wrap {
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 70px;
+  height: auto;
+  flex-wrap: wrap;
+  padding-block: 14px;
+}
+.top.reviewHeader .link {
+  font-size: 14px;
+}

@@ -5,6 +5,7 @@ async function check() {
   for (const [path, status, method] of [
     ["/", 200, "GET"],
     ["/chat", 200, "GET"],
+    ["/demo", 200, "GET"],
     ["/api/health", 200, "GET"],
     ["/api/internal/work", 401, "POST"],
     ["/api/eval/conversations", 400, "POST"],
@@ -24,6 +25,7 @@ async function check() {
     });
     console.log(path, res.status);
     assert.equal(res.status, status);
+    if (path === "/demo") assert.match(await res.text(), /Synthetic shipments/);
     if (path === "/api/health")
       assert.equal((await res.json()).database, "connected");
   }

@@ -25,4 +25,4 @@ export function proxy(request: NextRequest) {
   res.headers.set("Cache-Control", "private, no-store");
   return res;
 }
-export const config = { matcher: ["/", "/chat"] };
+export const config = { matcher: ["/", "/chat", "/demo"] };
