@@ -37,3 +37,7 @@ Codex helped translate observed conversation failures into regression tests, pre
 Two failures informed the implementation. First, a customer requesting evening delivery while excluding morning could receive a morning proposal. The parser now separates rejected options and asks for clarification when a preference cannot be grounded. Second, declining prepaid conversion could trigger an unrelated return proposal. Dedicated refusal checks now run before the broader action classifier. The [slot tests](../tests/slots.test.ts) and [judge tests](../tests/judge.test.ts) capture these cases.
 
 No model determines the service-level measurements. They come from the recorded attempt, import and greeting times. See the [verification record](results.md) for sample sizes, the failed first address test and limits on interpreting the results.
+
+## Module 13 · Reviewer access
+
+Codex generated a synthetic demo, evaluator contract tests, multilingual correction tests, the data diagram and reviewer documentation. The demo uses the local engine with fixed inputs, a fixed clock and hosted inference disabled. Only example replies are selectable. The demo never invokes the shipment writer. The additional examples are development tests and do not measure hidden evaluation performance.

@@ -6,6 +6,35 @@ When a courier misses a delivery, Relay opens a chat, asks the customer what sho
 
 Built for the **Dellivery non-delivery report (NDR) pilot** with Next.js, TypeScript and PostgreSQL. The hosted pilot uses Vercel and Supabase in Mumbai. The core conversation flow runs without a paid model key.
 
+## Reviewer access and test logins
+
+**[Open the interactive demo](https://relay-ndr-ashy.vercel.app/demo)** in a private window. No username, password or sandbox key is needed. The demo uses four fictional shipments and a fixed clock. It runs the conversation engine offline and stops before any external write.
+
+1. Pick Hindi, Tamil, Hinglish or English. The customer rejects morning. Check that the proposed slot is **evening**.
+2. Decline and check that no action is requested. Try another reply and confirm. The preview should show 25 December 2026, evening.
+3. Choose **View sample dashboard**, select a language and open a shipment. The dashboard shows a fixed snapshot, so exploring a reply leaves the counts unchanged.
+
+| Access               | How to test                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public demo          | Open `/demo` or use **Explore the demo** below operator sign-in. No account or setup.                                                                                                                                                                                                       |
+| Local operator desk  | After local setup below, use `npm run dev` on localhost with both operator variables empty for automatic local access. To test the sign-in screen, set a unique 16–128 character `OPS_PASSWORD` in your ignored `.env`, leave `OPS_USERS_JSON` empty and restart. Enter that password only. |
+| Hosted operator desk | Authorized operators sign in with their private desk password. The public demo grants no desk permissions.                                                                                                                                                                                  |
+| Live evaluator       | Use [the two-request walkthrough](docs/evaluator.md) with a dedicated sandbox key and an open AWB. Confirming can change the sandbox shipment.                                                                                                                                              |
+
+## Feature status
+
+| Area                                       | Status                 | What reviewers can verify                                                                                                                                       |
+| ------------------------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detection and outreach                     | Implemented            | Paginated polling, webhook wake-up, one reminder and escalation. [Timing evidence](docs/results.md) covers one new event and the historical backlog separately. |
+| Customer conversations                     | Implemented            | Four languages, corrections, slot validation and confirmation. Try the demo or the signed chat in local setup.                                                  |
+| Shipment writes                            | Implemented in sandbox | Reattempt, address, payment mode, return and opt-out. [API names and checks](docs/evaluator.md#interface-reference).                                            |
+| Operator inbox                             | Authenticated          | Takeover, replies and timeline. Use a local test shipment and confirm automation pauses on takeover.                                                            |
+| Analytics and brand controls               | Authenticated          | Explore Insights, group by language, review response times and test brand rules locally. [Walkthrough](docs/module-6.md).                                       |
+| AI assistance                              | Optional               | Compare AI examples and inspect the source label. Offline replay and hosted inference have separate evidence in the [AI usage log](docs/ai-usage.md).           |
+| External messaging and real-world outcomes | Outside pilot          | In-app greetings do not establish receipt. Actual delivery, collected payment and causal savings need downstream evidence.                                      |
+
+Use the [environment template](.env.example) for local setup. Never commit a populated environment file.
+
 ![Relay operator overview showing failed deliveries, contact status, failure reasons and language mix](docs/screens/overview.png)
 
 _Sandbox snapshot. The operator desk requires a password. Reviewers can use the [evaluator API](docs/evaluator.md) with their own sandbox key and shipment number._

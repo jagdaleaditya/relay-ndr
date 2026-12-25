@@ -75,3 +75,70 @@ PostgreSQL stores tenant-scoped shipments, failures, chats, messages, operations
 ## What the metrics mean
 
 The overall timing metric includes historical failures. The startup cohort contains attempts before the tenant's first recorded import. The later cohort still measures from the failed attempt, including polling time. Import-to-greeting time isolates internal processing. Insights counts verified non-return actions as rescues. It cannot measure final delivery or causal savings without downstream outcomes.
+
+## Data model
+
+The diagram follows the foreign keys in [the SQL migrations](migrations). A shipment can fail more than once. Each failure can have one conversation and multiple write attempts recorded against its operations.
+
+```mermaid
+erDiagram
+    TENANTS ||--o{ SHIPMENTS : owns
+    TENANTS ||--o{ SUPPRESSED : blocks
+    TENANTS ||--o{ BRAND_RULES : configures
+    SHIPMENTS ||--o{ FAILURES : incurs
+    FAILURES ||--o| CHATS : opens
+    FAILURES ||--o{ OPERATIONS : tracks
+    FAILURES ||--o{ TIMELINE : records
+    CHATS ||--o{ MESSAGES : contains
+    CHATS ||--o| EVAL_SESSIONS : isolates
+    TENANTS {
+      text id PK
+      int page
+    }
+    SHIPMENTS {
+      text tenant PK,FK
+      text awb PK
+    }
+    FAILURES {
+      text tenant PK,FK
+      text ndr PK
+      text awb FK
+      timestamptz attempted
+    }
+    CHATS {
+      uuid id PK
+      text tenant FK
+      text ndr FK
+      text state
+      timestamptz due
+    }
+    OPERATIONS {
+      text tenant PK,FK
+      text ndr PK,FK
+      text kind PK
+      uuid id UK
+      int attempts
+      text state
+    }
+    MESSAGES {
+      bigint seq PK
+      uuid chat FK
+      text sender
+    }
+    EVAL_SESSIONS {
+      uuid id PK
+      uuid chat FK,UK
+    }
+```
+
+A failure references a shipment by `(tenant, awb)`. Chats, timeline events and operations reference a failure by `(tenant, ndr)`. The unique pair on chats prevents duplicate conversations. The operation key adds the action kind, so a retry can reuse the same UUID. Suppression is keyed by tenant and contact, allowing it to cover later failures.
+
+## Engineering trade-offs
+
+| Choice                             | Benefit                                                                                 | Cost and mitigation                                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Scheduled scans plus webhook hints | A lost webhook can be recovered by polling                                              | Pagination and rate limits delay discovery. Measure failure-to-import and import-to-greeting separately. |
+| Rules with optional AI advice      | Explicit exclusions and consent remain enforceable during provider outages              | Unfamiliar phrasing can require clarification. Escalate persistent uncertainty and add regression cases. |
+| Operation ledger and read-back     | Reconcile uncertain writes before repeating a change                                    | Additional calls consume quota. Conflicting changes need an operator.                                    |
+| Isolated public demo               | Anyone can inspect real decision logic without credentials or customer data             | Fixed examples cannot demonstrate live persistence. The evaluator API and local desk cover that path.    |
+| In-app pilot                       | Tests the recovery workflow without collecting payment or operating a messaging channel | No proof of receipt or final delivery. Report verified actions separately from delivery outcomes.        |

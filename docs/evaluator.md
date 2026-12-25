@@ -75,3 +75,21 @@ Use independent shipments for terminal actions. A repeated start can resume the 
 | 503         | Temporary upstream or storage problem. Check service health before retrying.             |
 
 For local testing, set `ENABLE_EVAL=true` in the private local environment before starting the server. After sync, run `npm run test:api` against localhost port 3000. This stores a conversation and declines the proposal. Disable evaluator routes outside the review window.
+
+## Interface reference
+
+The [interactive demo](https://relay-ndr-ashy.vercel.app/demo) uses no credentials. The two POST routes above are for live sandbox evaluation. The first accepts `awb` and `tms_api_key` and returns `conversation_id` and `messages`. The second takes `text` and returns `messages`. Each message contains `text`. An empty list can represent a deliberately silent response.
+
+Relay uses the following shipment actions from the [sandbox API](https://d2fx6o52qv8n2b.cloudfront.net/). The [writer](../src/server/tms/actions.ts) appends the exact action name to `POST /v1/shipments/{awb}/` and supplies an `Idempotency-Key`.
+
+| Action name    | Request fields                         | Check                                                   |
+| -------------- | -------------------------------------- | ------------------------------------------------------- |
+| `reattempt`    | `date`, `slot`                         | Confirm the permitted date and slot                     |
+| `address`      | `line1`, `landmark`, `city`, `pincode` | Check PIN serviceability and read back the correction   |
+| `payment-mode` | `mode` set to `prepaid`                | Distinguish a requested conversion from settled payment |
+| `rto`          | `reason`                               | Confirm refusal before requesting return                |
+| `opt-out`      | Empty object                           | Stop contact and retain local suppression               |
+
+Reads use `GET /v1/ndr`, `GET /v1/shipments/{awb}` and `GET /v1/pincodes/{pincode}`. Webhook registration uses `POST /v1/webhooks`. Relay receives notifications at `POST /api/webhooks/tms`.
+
+Run `npm run check` to exercise [the route boundary and action names](../tests/reviewer.test.ts) with mocked evaluator services. Run `npm run cloud:check -- https://relay-ndr-ashy.vercel.app` after deployment to check anonymous access, database readiness and rejected requests. For a successful write, use a disposable sandbox shipment and follow the walkthrough above.
