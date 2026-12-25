@@ -95,3 +95,66 @@
 .top.reviewHeader .link {
   font-size: 14px;
 }
+.demoMode {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--edge);
+}
+.demoMode button {
+  font-weight: 700;
+  color: var(--muted);
+  padding: 8px 0 12px;
+  border-bottom: 3px solid transparent;
+}
+.demoMode button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green);
+}
+.freeLog {
+  min-height: 175px;
+  max-height: 360px;
+  overflow: auto;
+  align-content: start;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.freeComposer,
+.freeFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.freeComposer input {
+  border: 1px solid #b2c8c4;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+}
+.freeComposer input:focus {
+  outline: 2px solid var(--green);
+}
+.freeComposer .btn {
+  padding: 14px;
+}
+.freeComposer .btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.freeFoot {
+  font-size: 13px;
+  color: var(--muted);
+}
+.freeFoot .link {
+  flex-shrink: 0;
+}
+.prompts button {
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 24px;
+  color: var(--green);
+}

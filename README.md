@@ -10,8 +10,8 @@ Built for the **Dellivery non-delivery report (NDR) pilot** with Next.js, TypeSc
 
 **[Open the interactive demo](https://relay-ndr-ashy.vercel.app/demo)** in a private window. No username, password or sandbox key is needed. The demo uses four fictional shipments and a fixed clock. It runs the conversation engine offline and stops before any external write.
 
-1. Pick Hindi, Tamil, Hinglish or English. The customer rejects morning. Check that the proposed slot is **evening**.
-2. Decline and check that no action is requested. Try another reply and confirm. The preview should show 25 December 2026, evening.
+1. In **Free chat**, pick Hindi, Tamil, Hinglish or English. Type a fictional request or choose a suggestion and press Send. For example, try `कल सुबह नहीं, शाम को आना`. Check that the proposed slot is **evening**. Each language switch resets the chat.
+2. Reply `हाँ` to preview 25 December 2026, evening. Reset for a new case. Try **Correct address** with the sample Mumbai PIN 400069, **Prepaid** or **Human help**. Use **Guided example** for a fixed accept/decline comparison.
 3. Choose **View sample dashboard**, select a language and open a shipment. The dashboard shows a fixed snapshot, so exploring a reply leaves the counts unchanged.
 
 | Access               | How to test                                                                                                                                                                                                                                                                                 |

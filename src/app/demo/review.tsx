@@ -1,4 +1,5 @@
 "use client";
+import Playground from "./playground";
 import Link from "next/link";
 import { useState } from "react";
 import { PackageCheck, ShieldCheck } from "lucide-react";
@@ -7,6 +8,7 @@ import type { demoCases } from "../../server/demo";
 import { languages } from "../../ui/shared";
 type Samples = Awaited<ReturnType<typeof demoCases>>;
 export default function Review({ cases }: { cases: Samples }) {
+  const [free, mode] = useState(true);
   const [sample, pick] = useState(cases[0]!);
   const [choice, choose] = useState<number>();
   const [panel, show] = useState<"case" | "overview" | "list">("case");
@@ -14,6 +16,7 @@ export default function Review({ cases }: { cases: Samples }) {
   const result = choice === undefined ? undefined : sample.choices[choice];
   const action = result?.action;
   function open(id: string) {
+    mode(false);
     pick(cases.find((c) => c.row.id === id)!);
     choose(undefined);
     show("case");
@@ -37,7 +40,9 @@ export default function Review({ cases }: { cases: Samples }) {
           <div>
             <h1>
               {panel === "case"
-                ? "Try a delivery correction"
+                ? free
+                  ? "Try a delivery conversation"
+                  : "Try a delivery correction"
                 : panel === "list"
                   ? "Sample shipments"
                   : "Recovery overview"}
@@ -55,6 +60,19 @@ export default function Review({ cases }: { cases: Samples }) {
               ? "View sample dashboard"
               : "Back to conversation"}
           </button>
+        </div>
+        {panel === "case" && (
+          <div className="demoMode">
+            <button aria-pressed={free} onClick={() => mode(true)}>
+              Free chat
+            </button>
+            <button aria-pressed={!free} onClick={() => mode(false)}>
+              Guided example
+            </button>
+          </div>
+        )}
+        <div hidden={panel !== "case" || !free}>
+          <Playground cases={cases} />
         </div>
         {panel === "overview" ? (
           <Overview
@@ -74,7 +92,7 @@ export default function Review({ cases }: { cases: Samples }) {
             </button>
             <Table rows={list} select={(r) => open(r.id)} />
           </section>
-        ) : (
+        ) : free ? null : (
           <div className="reviewGrid">
             <section className="box">
               <div className="reviewLanguages">

@@ -93,3 +93,18 @@ Relay uses the following shipment actions from the [sandbox API](https://d2fx6o5
 Reads use `GET /v1/ndr`, `GET /v1/shipments/{awb}` and `GET /v1/pincodes/{pincode}`. Webhook registration uses `POST /v1/webhooks`. Relay receives notifications at `POST /api/webhooks/tms`.
 
 Run `npm run check` to exercise [the route boundary and action names](../tests/reviewer.test.ts) with mocked evaluator services. Run `npm run cloud:check -- https://relay-ndr-ashy.vercel.app` after deployment to check anonymous access, database readiness and rejected requests. For a successful write, use a disposable sandbox shipment and follow the walkthrough above.
+
+## Try your own messages
+
+Open **Free chat** on [/demo](https://relay-ndr-ashy.vercel.app/demo). Select the reply language first. Try a correction followed by a conditional question. Inspect the decision trace before accepting. A confirmed action is a preview. Reset after a terminal action or to switch scenarios.
+
+| Input                                | What to check                                                   |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `कल सुबह नहीं, शाम को आना`             | Evening on 25 December, pending approval                        |
+| `நாளை காலை வேண்டாம், மாலை வேண்டும்`      | Evening with a Tamil confirmation prompt when Tamil is selected |
+| `kal subah nahi, shaam ko aana`      | No morning proposal                                             |
+| `Sunday morning`                     | No booking                                                      |
+| `Pay online` then `Talk to a person` | Simulated handoff interrupts the pending conversion             |
+| `STOP`                               | Ends the simulated chat                                         |
+
+Use fictional details. Only the fixture PIN 400069 passes the local check. Each message can contain up to 400 UTF-16 code units, with 20 turns per chat. Hosted AI, live PIN checks, real operator handoff and persistent shipment updates are outside this browser demo.

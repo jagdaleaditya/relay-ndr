@@ -25,7 +25,11 @@ async function check() {
     });
     console.log(path, res.status);
     assert.equal(res.status, status);
-    if (path === "/demo") assert.match(await res.text(), /Synthetic shipments/);
+    if (path === "/demo") {
+      const html = await res.text();
+      assert.match(html, /Synthetic shipments/);
+      assert.match(html, /Free chat/);
+    }
     if (path === "/api/health")
       assert.equal((await res.json()).database, "connected");
   }

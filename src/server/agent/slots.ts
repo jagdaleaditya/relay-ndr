@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Lang } from "./copy";
-import { istDay } from "../tms/actions";
+import { istDay } from "./calendar";
 
 const slotEnum = z.enum(["morning", "afternoon", "evening"]);
 type Slot = z.infer<typeof slotEnum>;

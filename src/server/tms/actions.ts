@@ -20,19 +20,8 @@ export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("opt-out") }),
 ]);
 export type Action = z.infer<typeof action>;
-export function istDay(offset = 0, now = Date.now()) {
-  return new Date(now + 19800000 + offset * 86400000)
-    .toISOString()
-    .slice(0, 10);
-}
-export function allowed(date: string, now = Date.now()) {
-  return (
-    z.iso.date().safeParse(date).success &&
-    date >= istDay(0, now) &&
-    date <= istDay(3, now) &&
-    new Date(date).getUTCDay() !== 0
-  );
-}
+import { allowed } from "../agent/calendar";
+export { allowed, istDay } from "../agent/calendar";
 const result = z.object({
   awb: z.string(),
   status: z.string(),

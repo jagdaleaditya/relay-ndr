@@ -41,3 +41,7 @@ No model determines the service-level measurements. They come from the recorded 
 ## Module 13 · Reviewer access
 
 Codex generated a synthetic demo, evaluator contract tests, multilingual correction tests, the data diagram and reviewer documentation. The demo uses the local engine with fixed inputs, a fixed clock and hosted inference disabled. Only example replies are selectable. The demo never invokes the shipment writer. The additional examples are development tests and do not measure hidden evaluation performance.
+
+## Module 14 · Free chat
+
+Codex extracted shared decision logic for the isolated browser demo, implemented the composer and trace, and wrote multilingual simulations in [sandbox tests](../tests/sandbox.test.ts). Free chat uses the local classifier without hosted inference. These tests are development examples. They cannot establish hidden evaluator accuracy.

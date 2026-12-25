@@ -135,10 +135,14 @@ A failure references a shipment by `(tenant, awb)`. Chats, timeline events and o
 
 ## Engineering trade-offs
 
-| Choice                             | Benefit                                                                                 | Cost and mitigation                                                                                      |
-| ---------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Scheduled scans plus webhook hints | A lost webhook can be recovered by polling                                              | Pagination and rate limits delay discovery. Measure failure-to-import and import-to-greeting separately. |
-| Rules with optional AI advice      | Explicit exclusions and consent remain enforceable during provider outages              | Unfamiliar phrasing can require clarification. Escalate persistent uncertainty and add regression cases. |
-| Operation ledger and read-back     | Reconcile uncertain writes before repeating a change                                    | Additional calls consume quota. Conflicting changes need an operator.                                    |
-| Isolated public demo               | Anyone can inspect real decision logic without credentials or customer data             | Fixed examples cannot demonstrate live persistence. The evaluator API and local desk cover that path.    |
-| In-app pilot                       | Tests the recovery workflow without collecting payment or operating a messaging channel | No proof of receipt or final delivery. Report verified actions separately from delivery outcomes.        |
+| Choice                             | Benefit                                                                                 | Cost and mitigation                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Scheduled scans plus webhook hints | A lost webhook can be recovered by polling                                              | Pagination and rate limits delay discovery. Measure failure-to-import and import-to-greeting separately.     |
+| Rules with optional AI advice      | Explicit exclusions and consent remain enforceable during provider outages              | Unfamiliar phrasing can require clarification. Escalate persistent uncertainty and add regression cases.     |
+| Operation ledger and read-back     | Reconcile uncertain writes before repeating a change                                    | Additional calls consume quota. Conflicting changes need an operator.                                        |
+| Isolated public demo               | Anyone can inspect real decision logic without credentials or customer data             | Browser-only previews cannot demonstrate live persistence. The evaluator API and local desk cover that path. |
+| In-app pilot                       | Tests the recovery workflow without collecting payment or operating a messaging channel | No proof of receipt or final delivery. Report verified actions separately from delivery outcomes.            |
+
+### Free chat isolation
+
+The browser and server share [conversation rules](src/server/agent/conversation.ts), the local classifier and IST calendar. The [server entry point](src/server/agent/engine.ts) injects the optional interpreter. The [public simulator](src/app/demo/sandbox.ts) supplies one synthetic shipment, a fixed clock and a local PIN check. It never imports a writer or sends the transcript to an API. Only the current page holds the conversation. It is discarded on reset, reload or language change. No simulator state authorizes an operator session or a sandbox write.

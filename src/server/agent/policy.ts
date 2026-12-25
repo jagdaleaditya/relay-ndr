@@ -13,18 +13,8 @@ export const rules = z.strictObject({
   misses: z.number().int().min(1).max(5),
 });
 export type Policy = z.infer<typeof rules>;
-export function defaults(): Policy {
-  return {
-    tone: "direct",
-    actions: ["reattempt", "payment-mode", "address", "rto"],
-    languages: ["en", "hinglish", "hi", "ta"],
-    minutes: Math.min(
-      1440,
-      Math.max(1, Math.floor(Number(process.env.REMINDER_MINUTES) || 30)),
-    ),
-    misses: 3,
-  };
-}
+import { defaults } from "./defaults";
+export { defaults };
 export async function policy(tenant: string, brand: string) {
   const row = (
     await db().query(
