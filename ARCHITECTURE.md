@@ -1,48 +1,77 @@
-# Relay architecture
+# How Relay recovers a failed delivery
 
-## Module 1
+[Project home](README.md) · [Evaluator](docs/evaluator.md) · [Test evidence](docs/results.md)
 
-```mermaid
-flowchart LR
-  Browser -->|GET /api/health| Next[Next.js Node runtime]
-  Next -->|Validate URL| Zod
-  Next -->|SELECT 1| Postgres[(PostgreSQL 16)]
-```
-
-The page runs an uncached readiness check on load and on demand. Only the server reads DATABASE_URL. A process-local pool caps connections at four. Bounded connection and query timeouts keep failures visible. Missing configuration or a failed query returns HTTP 503 with a safe status and timestamp. A configuration change requires a process restart.
-
-## Modules 2 and 3
-
-A TypeScript worker shares PostgreSQL and domain logic with the web app. PostgreSQL due times drive reminders. A poller reconciles missed webhooks within the sandbox limit of 30 requests per minute per key. Prioritize confirmed actions over imports. Persist an operation before making its external call and reuse its key on retry. Verify ambiguous outcomes before confirming success.
-
-Logical data model implemented by migrations/001.sql and migrations/002.sql
+## Request paths
 
 ```mermaid
-erDiagram
- TENANT ||--o{ SHIPMENT : owns
- SHIPMENT ||--o{ NDR : encounters
- NDR ||--o| CONVERSATION : starts
- CONVERSATION ||--o{ MESSAGE : contains
- CONVERSATION ||--o{ OPERATION : requests
- SHIPMENT ||--o{ EVENT : records
+flowchart TB
+  TMS["Dellivery sandbox"] -->|Webhook hint| Hook["Webhook handler"]
+  Hook -->|Wake flag| DB[(PostgreSQL)]
+  Cron["Supabase Cron and pg_net"] -->|Authenticated POST every two minutes| Work["Vercel worker"]
+  Work -->|Read open NDR pages| TMS
+  Work -->|Import and create greetings| DB
+  Web["Signed customer chat"] --> Agent["Conversation service"]
+  Eval["Evaluator API"] -->|Isolated tenant| Agent
+  Desk["Operator desk"] -->|Handoff and reply| DB
+  Agent <-->|Context, suppression and state| DB
+  Agent -->|Filtered evidence when enabled| AI["Optional model adviser"]
+  AI -->|Validated suggestion| Agent
+  Agent -->|Confirmed change or opt-out| Writer["Operation ledger and verifier"]
+  Writer -->|Persist operation| DB
+  Writer <-->|Write and verify| TMS
 ```
 
-Use tenant-scoped identifiers. Serialize conversation changes and enforce opt-outs before every send. The customer interface and evaluator will share the same handlers.
+The Next.js application serves the desk, web chat and evaluator. Local scripts run the poller and agent separately. The hosted deployment uses a scheduled route so work can continue while the developer's machine is off.
 
-## AI budget and boundaries
+## Detect and greet
 
-A local character trigram model and deterministic rules interpret messages. An optional loopback Ollama adapter can classify allowlisted terms with Qwen. Never switch to paid inference. Keep unmasked addresses, phone numbers, names and credentials out of prompts. Business logic owns validation, consent and all TMS writes. On quota exhaustion or low confidence, use localized clarification or human review.
+1. [The webhook](src/app/api/webhooks/tms/route.ts) checks its token and records a wake flag. Relay fetches the actual shipment details through the authenticated TMS feed.
+2. [The worker](src/server/jobs.ts) uses a PostgreSQL advisory lock to skip overlapping runs. It handles due conversations, opens pending chats and processes up to eight pages per scan cycle. It runs another queue pass after a scan. After a completed scan, a new scan becomes eligible after six minutes or a webhook hint.
+3. [The feed](src/server/tms/feed.ts) saves the page cursor with imported failures. It skips known immutable event IDs. A per-key limiter spaces TMS calls by at least 2.1 seconds. Retries and outages can extend scan time.
+4. [The queue](src/server/outreach.ts) selects up to 500 unopened cases per pass. It prioritizes upcoming deadlines while reserving capacity for backlog. Transactions process groups of 50. A busy contact is deferred. After the contact lock is acquired, Relay reads suppression again. Only newly inserted waiting chats receive an encrypted greeting.
+5. One reminder is due after the configured silence interval. Continued silence sends the case to the team. A human takeover pauses automation. STOP suppresses further contact even if the upstream opt-out needs review.
 
-A single application and worker simplify ownership and transactions. Free hosting can sleep, which could delay reminders. Validate deployment uptime and costs before choosing a host.
+The scheduler needs a direct database connection or a session pooler for session-level locks. The worker has time budgets. Batch sizes are upper bounds.
 
-## Customer and operator channels
+## From request to verified write
 
-Customer URLs carry a signed chat capability in the fragment. The API checks expiry and tenant, then compares the last seen message number inside the contact lock. The same lock serializes automated decisions, desk messages, reminders and handoffs. STOP takes precedence over manual ownership. A release clears pending proposals. The operator session is an HTTP-only cookie. The application polls PostgreSQL through uncached routes, using a feed revision to skip unchanged lists. The desk exposes metadata and selected conversations only for the configured tenant.
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant A as Relay
+  participant P as PostgreSQL
+  participant T as TMS
+  C->>A: Request another delivery
+  A->>P: Save validated proposal
+  A-->>C: Ask for date and slot confirmation
+  C->>A: Explicit approval
+  A->>P: Reserve operation and stable UUID
+  A->>T: Submit with Idempotency-Key
+  alt Shipment matches request
+    T-->>A: Updated shipment
+    A->>P: Mark verified
+    A-->>C: Confirm outcome
+  else Response lost or ambiguous
+    A->>T: Read shipment state
+    alt Already applied
+      A->>P: Mark verified
+      A-->>C: Confirm outcome
+    else Still uncertain
+      A->>T: Bounded retry with original key
+      A->>P: Record verified result or send to review
+    end
+  end
+```
 
-## Decision boundaries
+[The engine](src/server/agent/engine.ts) removes stale proposals when the customer changes direction. It validates dates in India Standard Time. [The writer](src/server/tms/actions.ts) persists an encrypted payload under a unique tenant, NDR and action kind. A conflicting payload goes to review. Before retrying an uncertain write, Relay checks the current shipment. The same UUID is reused for up to four write attempts. The design depends on upstream idempotency support.
 
-The agent reads brand_rules by tenant and brand on each new conversation and customer turn. It checks language, confirmation and proposed action against current policy. STOP bypasses brand restrictions. In-flight writes still reconcile against their original operation to avoid duplicates.
+## Model and data boundaries
 
-For unresolved intents and on-demand operator summaries the server can project up to 32 logistics words to Workers AI and fall back to Groq. A strict intent enum is the only accepted model output. The model has no tools or database access. Operator notes combine that intent with local message counts and conversation state. Both providers use one installation-wide ai_calls ledger. A short PostgreSQL advisory transaction serializes quota reservations per provider and releases the lock before HTTP. Failed attempts consume reservations.
+The local classifier and scheduling rules handle routine turns. The optional Cloudflare and Groq adapters receive filtered logistics terms or structured schedule signals. A model cannot approve an action. The server checks the schema, permitted actions, dates, explicit preferences and excluded slots. On an unclear choice the agent asks again. [AI usage](docs/ai-usage.md) explains the development process and [provider settings](docs/module-6.md) cover quotas.
 
-The desk uses the existing signed session for POST requests to /api/desk?insights. Replay runs in process with a fixed clock and simulated PIN availability. Keep data/sample_conversations.jsonl outside Git and mount it privately at runtime. A deployment must retain the web runtime, database, poller and agent worker.
+PostgreSQL stores tenant-scoped shipments, failures, chats, messages, operations and timeline events. Sensitive payloads are encrypted by the application. Operational identifiers and timestamps remain queryable. A signed link grants access to one customer conversation. Operator sessions use a separate trust boundary. Evaluator sessions use a distinct tenant namespace and expiring IDs. The upstream sandbox is still shared when callers reuse a TMS key. Use a separate evaluation key.
+
+## What the metrics mean
+
+The overall timing metric includes historical failures. The startup cohort contains attempts before the tenant's first recorded import. The later cohort still measures from the failed attempt, including polling time. Import-to-greeting time isolates internal processing. Insights counts verified non-return actions as rescues. It cannot measure final delivery or causal savings without downstream outcomes.

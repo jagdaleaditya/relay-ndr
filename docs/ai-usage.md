@@ -29,3 +29,11 @@ Codex helped reproduce wrong-slot selections, test Hindi, Hinglish, Tamil, Roman
 The server recognizes dates in Indian Standard Time and three delivery windows. It asks for clarification on conflicting choices, unsupported clock times and conditional requests. Test with a fresh internal test conversation. Try “நாளை காலை வேண்டாம், மாலை வேண்டும்”, then “நாளை வேண்டாம், நாளை மறுநாள் காலை வாருங்கள்” on a Thursday. Expect Friday evening, then Saturday morning. Check the proposed date and slot before confirming. Existing confirmed actions remain unchanged.
 
 The optional schedule adviser receives only a language code, relative day numbers, slot names and clause signals. It can support a single stated preference among multiple candidates. The server checks that the selected slot, exclusions and day agree with the conversation. Provider errors, missing advice or disagreement lead to clarification. A separate affirmative reply is required before a reschedule. Existing provider limits still apply. Unfamiliar spelling, sarcasm, dialect, omitted punctuation and complex changes may require an operator. Use the team option when the proposed details are wrong.
+
+## Pilot verification and documentation
+
+Codex helped translate observed conversation failures into regression tests, prepare the isolated sandbox checks, batch first greetings, separate the original backlog from later events and write the reviewer guide. The developer ran the checks on Windows, deployed the changes and supplied terminal output, chat transcripts, Supabase results and the scheduled worker timing trace.
+
+Two failures informed the implementation. First, a customer requesting evening delivery while excluding morning could receive a morning proposal. The parser now separates rejected options and asks for clarification when a preference cannot be grounded. Second, declining prepaid conversion could trigger an unrelated return proposal. Dedicated refusal checks now run before the broader action classifier. The [slot tests](../tests/slots.test.ts) and [judge tests](../tests/judge.test.ts) capture these cases.
+
+No model determines the service-level measurements. They come from the recorded attempt, import and greeting times. See the [verification record](results.md) for sample sizes, the failed first address test and limits on interpreting the results.
